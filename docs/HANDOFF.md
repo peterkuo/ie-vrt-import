@@ -1,41 +1,47 @@
 # ie-vrt-import 接手紀錄
 
-## 施工前查核與適用條件
+## 專案定位與發布狀態
 
-- 記錄查核日期、規範摘要、上次差異、適用要求及驗收證據。確認主要裝置、必要硬體、公開範圍、行動輸入、高頻手持、實物參考、Siri、多份安裝及啟動設定。
-- 逐項區分不適用、核准特例、暫緩、未驗收。記錄要求編號、原因、核准依據、限制、替代驗收與重新檢討時機。
+- **產品名稱**：IE Car Import VRT & NOx（愛爾蘭進口車 VRT 與 NOx 稅）
+- **地區與分類**：**(A) 類硬法規／硬格式地區限定 App**，`data-region="IE"`（Ireland），依據 Irish Revenue Commissioners 2025–2026 年度規定。
+- **目前版號**：`v001 · Beta`（`version.js` 為 `v001`）
+- **發布狀態**：已完成乾淨本機提交，**待 GH 發布員統一建倉、推送、啟用 Pages 與投遞 `directory-queue`**。
+- **轉正式版待辦**：摘除 `Beta` 前須將 `locales.js` 與 UI 補齊其餘 17 語系（目前 `tools/directory-names.json` 18 語公開名稱已補齊）。
 
-## 預覽編號
+## 驗收與評審團 2.1 紀錄（2026-12-27）
 
-使用 node tools/prepare-preview.mjs 預先編號並重建離線檔，記錄正式版與本輪預覽號。反覆預覽、提交、重試及發布均沿用本輪號碼。
+- **獨立唯讀「評審團 2.1」最終分數**：**94 / 100**（第 2 輪複驗放行，零 P0 / 零 P1；第 1 輪 88/100 針對手機吸頂改頂端即時結果條、NI/EU 新車 VAT 文案與桌機一屏高度修繕後通過）。
+- **合規底線全綠**：R105、R110（`#moreApps` 僅置「？」底部）、R099（`#resetBtn`＋Toast Undo）、R053（主頁 `#shareBtn` 帶摘要＋`#hash`）、R127（單語 `en` 隱藏 `#language`）、R130（`LAW_META`＋`reviewDue` 黃條檢查＋雙錨點免責三要素）、R132（整數歐分零尾差守恆＋`Date.UTC`）。
+- **自動化硬防線**：
+  - `node --test tools/verify.mjs`：21/21 通過（含 CO2 20 級距／最低門檻、NOx 分級上限、BEV 減免遞減、GB/NI/EU 關稅與 VAT 守恆、`Date.UTC` 跨 DST 期限、`LAW_META`）。
+  - `node ../webapp-kit/tools/stability-lint.mjs ie-vrt-import --strict`：0 error(s), 0 warn(s)。
+  - `node ../webapp-kit/tools/stability-smoke.mjs ie-vrt-import`：8/8 關全綠。
+- **無頭 Edge 雙端實機截圖實測**：
+  - 桌機 `1280×800`：`scrollHeight=800`, `shRatio=1.00`, `header=44px`（免責聲明完整收進一屏）。
+  - 手機 `390×844` Estimator 分頁：`scrollHeight=1079`, `shRatio=1.28`, `scrollWidth=390`, `header=44px`。
+  - 手機 `390×844` Breakdown 分頁：`scrollHeight=1252`, `shRatio=1.48`, `scrollWidth=390`, `header=44px`。
 
-## 歷史版本
+## R040 公開清單 18 語系一句話自然簡介草稿
 
-- 「？」→「歷史版本」按需讀取 history/index.json。先列最近三個較舊版本，可展開全部。開啟另分頁並只傳語言，下載相同的固定 HTML。各版本儲存鍵分開，不替換目前頁面或安裝版本，不快取整套歷史檔。
-- 發布前確認前次遠端提交對應成功發布的版本。tools/publish.mjs 在確認預覽號後以 tools/history.mjs 擷取該提交的 offline.html、版號與原始授權。首版空清單，往後只補缺版。回補前逐版核對推送或部署紀錄、授權及儲存方式。重大風險版列入 tools/blocked-versions.json，移除索引項目和對應檔案並驗證。
+- `en`: Estimate Ireland Revenue VRT (CO2 bands 7%–41%), NOx levy, and UK/EU import duty & 23% VAT offline.
+- `zh-TW`: 離線試算愛爾蘭進口車 VRT（CO2 7%–41%）、NOx 排放稅與英國／歐盟關稅及 23% VAT。
+- `zh-CN`: 离线试算爱尔兰进口车 VRT（CO2 7%–41%）、NOx 排放税与英国／欧盟关税及 23% VAT。
+- `ja`: アイルランド輸入車のVRT（CO2 7%–41%）・NOx税と英EU関税・23% VATをオフライン試算。
+- `ko`: 아일랜드 수입차 VRT(CO2 7%~41%)·NOx 세금 및 영국·EU 관세·23% VAT 오프라인 계산기.
+- `es`: Calcula sin conexión el impuesto VRT (7%–41%), tasa NOx, arancel e IVA del 23% en Irlanda.
+- `pt`: Calcule offline o imposto VRT (7%–41%), taxa NOx, tarifa alfandegária e IVA de 23% na Irlanda.
+- `fr`: Estimez hors ligne la taxe VRT irlandaise (7%–41%), la taxe NOx, les droits et la TVA de 23%.
+- `de`: Irische Kfz-Importsteuer (VRT 7%–41%, NOx-Abgabe, Zoll & 23% MwSt.) offline berechnen.
+- `it`: Calcola offline VRT (7%–41%), tassa NOx, dazi e IVA al 23% per importare auto in Irlanda.
+- `ru`: Офлайн-расчёт ирландского налога VRT (7%–41%), сбора NOx, пошлины и НДС 23% при ввозе авто.
+- `tr`: İrlanda araç ithalatında VRT (%7–41), NOx vergisi, gümrük ve %23 KDV tutarını çevrimdışı hesaplayın.
+- `ar`: احسب ضريبة استيراد السيارات في أيرلندا VRT (7%–41%) ورسم NOx والجمارك وضريبة 23% دون إنترنت.
+- `hi`: आयरलैंड कार आयात के लिए VRT (7%–41%), NOx शुल्क, कस्टम ड्यूटी और 23% VAT ऑफ़लाइन गणना करें।
+- `bn`: আয়ারল্যান্ডে গাড়ি আমদানির VRT (7%–41%), NOx কর, শুল্ক ও 23% ভ্যাট অফলাইনে হিসাব করুন।
+- `id`: Hitung pajak impor mobil Irlandia VRT (7%–41%), pungutan NOx, bea masuk, dan PPN 23% secara luring.
+- `vi`: Tính thuế nhập xe Ireland gồm VRT (7%–41%), phí NOx, thuế quan và VAT 23% ngoại tuyến.
+- `th`: คำนวณภาษีนำเข้ารถยนต์ไอร์แลนด์ VRT (7%–41%) ค่า NOx ศุลกากร และ VAT 23% แบบออฟไลน์
 
-## 正式站瀏覽統計
+## 技術備忘
 
-- 使用 taione 的 GoatCounter，限定正式站 /ie-vrt-import/ 及其 index.html。線上頂層頁面可見時只計一次，僅傳固定路徑、固定標題及隨機防快取值。不載入第三方統計腳本。此設定取代先前統計相關紀錄，搜尋驗證維持原狀。
-- 執行 node --test tools/verify.mjs 檢查私人參數隔離及離線、預覽、其他路徑不計數。發布時另核對正式請求，後台收件須獨立確認。
-
-## 共用測試清單
-
-依 webapp-kit 的 publishing.md 把 ie-vrt-import 登記到所有 App 共用的 webApps.html。測試及發布後刷新該列，確認 Local 和 GitHub Pages 連結及版本。此處記錄是否已同步，私人網路位址只留在本機。
-
-## GitHub 公開目錄與頂端驗收
-
-- 填妥並核對 tools/directory-names.json 的 18 語系當地名稱，繁簡中文均須含中文。記錄各語系顯示與搜尋驗收。發布後記錄自動登錄結果、正式連結、目錄版號與 README 來源連結。只登錄公開網站，清單本身不自列。
-- 記錄重要控制項相對安全區的額外間距、手機和平板直橫向瀏覽器與主畫面頂端清晰度。分開記錄模擬與實機結果。
-
-## 專案狀態
-
-- 依 design.md 記錄螢幕鍵盤遮擋與捲動的實機結果、模擬結果及待測項目。以電腦和實體鍵盤為主時，記錄另行確認的行動輸入範圍。
-
-- 擬真工具記錄參考來源、機型與使用場景，分開記錄實物行為、經確認的數位延伸、調整原因及待討論事項。
-
-- 初始狀態為本機計數器示範。接下來實作真正的產品、各語系、正式圖示、功能測試與公開說明。
-- 執行指令見 README.md。主畫面圖示由 tools/icons.mjs 首次產生，後續切勿覆蓋自訂圖示。offline.html 由建置工具產生，須與來源一起提交。
-- GitHub 擁有者、可見性、Pages 網址、英文 About、SEO、網站地圖、GoatCounter、Google 驗證均待該產品確認。不要沿用其他網站的帳號、憑證或驗證碼。
-- 記錄使用者決策、共用規則變更、已執行的自動測試、模擬、實機驗證與待辦。依已確認的裝置與功能範圍驗收 iOS、iPadOS、Android、桌面、主畫面啟動、單檔下載及斷網重開。
-- 分別記錄瀏覽器每次開啟自動查版、獨立安裝版問號手動更新、快取隔離、單檔不更新、離線、失敗回復和各語系說明的驗收結果。不可在使用中強制重載。
+- `calc.js` 採純整數分（cents / bps）計算並導出 `LAW_META`；`offline.html` 由 `tools/offline.mjs` 內聯產生；GoatCounter 僅於 `https://peterkuo.github.io/ie-vrt-import/` 線上計次且排除私密參數。

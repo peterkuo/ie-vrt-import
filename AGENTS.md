@@ -22,4 +22,6 @@
 
 ## 本專案特有需求
 
-由接手 AI 依需求填入。
+- **地區與分類**：**(A) 類硬法規／硬格式地區限定 App**，ISO 3166-1 alpha-2 `data-region="IE"`（Ireland）。
+- **語系政策（`R127` + `R130`）**：`v001 · Beta` 期間採單語 `en`，隱藏 `#language`（`<header>` 與「？」彈窗皆不渲染語言選單），維持手機頂列單行 `44px`；日後摘除 `Beta` 轉正式版前，必補齊全 18 語系 UI（`tools/directory-names.json` 已提前備齊 18 語系公開名稱）。
+- **法規常數與維護**：`calc.js` 導出 `LAW_META`（`region: 'IE'`, `taxYear: '2025-2026'`, `effectiveFrom: '2025-01-01'`, `reviewDue: '2027-01-01'`）與 `isLawReviewOverdue()`；所有金額採整數歐分（cents / bps）計算以確保零尾差守恆，30 天 NCTS 期限採 `Date.UTC()`。

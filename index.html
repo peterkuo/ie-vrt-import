@@ -1,15 +1,16 @@
 <!doctype html>
-<html lang="en">
+<html lang="en" data-region="IE">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <meta name="author" content="TaiOne">
+  <meta name="region" content="IE">
   <meta name="theme-color" content="#f5f3ec">
-  <meta name="description" content="ie-vrt-import — a simple offline counter for phones, tablets and desktops.">
+  <meta name="description" content="Ireland Car Import VRT & NOx Calculator — offline Irish Revenue Category A VRT (OMSP × CO2 band 7%–41%), NOx levy (mg/km), and Great Britain vs Northern Ireland Customs Duty & 23% VAT estimator.">
   <meta property="og:type" content="website">
-  <meta property="og:title" content="ie-vrt-import">
-  <meta property="og:description" content="ie-vrt-import — a simple offline counter for phones, tablets and desktops.">
-  <title>ie-vrt-import</title>
+  <meta property="og:title" content="IE Car Import VRT & NOx (2025–2026)">
+  <meta property="og:description" content="Estimate Irish Revenue VRT, NOx levy, 10% Customs Duty, and 23% Import VAT for GB, NI, and EU car imports. 100% local and offline.">
+  <title>IE Car Import VRT &amp; NOx · 2025–2026</title>
   <!-- web:head -->
   <link rel="manifest" href="./manifest.webmanifest">
   <link rel="icon" href="./icons/app-192.png">
@@ -17,6 +18,7 @@
   <link rel="stylesheet" href="./style.css">
   <script defer src="./version.js"></script>
   <script defer src="./locales.js"></script>
+  <script defer src="./calc.js"></script>
   <script defer src="./app.js"></script>
   <script defer src="./site.js"></script>
   <script defer src="./download.js"></script>
@@ -24,50 +26,293 @@
   <!-- /web:head -->
 </head>
 <body>
-  <main>
-    <header>
-      <strong dir="ltr">ie-vrt-import</strong>
-      <small id="version" dir="ltr"></small>
-      <button id="help" aria-label="Help" aria-haspopup="dialog">?</button>
+  <main data-region="IE">
+    <header class="topbar">
+      <div class="brand">
+        <strong dir="ltr" data-text="appTitle">IE VRT &amp; NOx</strong>
+        <span class="region-pill" dir="ltr" title="Ireland (IE) Revenue VRT 2025–2026">IE</span>
+        <span class="version-line" dir="ltr">
+          <small id="version"></small>
+          <small class="beta-tag">· Beta</small>
+          <small class="byline">by TaiOne</small>
+        </span>
+      </div>
+      <button id="help" type="button" aria-label="Help &amp; VRT rules" aria-haspopup="dialog">?</button>
     </header>
-    <output id="value" dir="ltr">0</output>
-    <section dir="ltr">
-      <button id="subtract" aria-label="−1">−</button>
-      <button id="add" aria-label="+1">+</button>
-    </section>
-    <button id="reset" data-text="clear">Clear</button>
+
+    <div id="lawReviewBanner" class="law-banner" role="status" hidden>
+      <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M12 3 2.5 20h19L12 3Zm0 6.5v5m0 3h.01" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+      <span data-text="reviewOverdueNotice">Notice: 2025–2026 tax-year review date has passed — verify the latest VRT bands and rates on revenue.ie. Calculation remains open below.</span>
+    </div>
+
+    <div id="errorBanner" class="error-banner" role="alert" hidden>
+      <span>Saved calculator data could not be restored.</span>
+      <button id="recoverBtn" type="button">Reset saved state</button>
+    </div>
+
+    <nav class="tabs" role="tablist" aria-label="Calculator views">
+      <button id="tabInputs" type="button" role="tab" aria-selected="true" aria-controls="panelInputs" data-text="tabInputs">Estimator</button>
+      <button id="tabResult" type="button" role="tab" aria-selected="false" aria-controls="panelResult" data-text="tabResult">Breakdown &amp; Print</button>
+    </nav>
+
+    <div class="workspace">
+      <section id="panelInputs" class="panel inputs-panel is-active" aria-labelledby="tabInputs">
+        <div id="mobileSummaryBar" class="mobile-summary">
+          <div class="mobile-summary-nums">
+            <span>Est. Taxes <strong id="mobileTaxesValue" class="tabular" dir="ltr">€0</strong></span>
+            <span>Landed <strong id="mobileLandedValue" class="tabular" dir="ltr">€0</strong></span>
+          </div>
+          <button id="viewBreakdownBtn" type="button" class="btn-primary">Breakdown →</button>
+        </div>
+
+        <div class="preset-bar" aria-label="Sample vehicle scenarios">
+          <span class="preset-label">Samples</span>
+          <div class="preset-row">
+            <button id="presetGbDiesel" type="button" class="chip-btn">GB Diesel SUV</button>
+            <button id="presetNiHybrid" type="button" class="chip-btn">NI Hybrid</button>
+            <button id="presetGbEv" type="button" class="chip-btn">UK Used EV</button>
+            <button id="presetEuPetrol" type="button" class="chip-btn">EU Petrol</button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <div class="field-label">Import Origin</div>
+          <div id="originGroup" class="segmented" role="radiogroup" aria-label="Import Origin">
+            <button id="originGb" type="button" class="seg-btn" data-origin="gb" role="radio" aria-checked="true">
+              <span class="seg-main">Great Britain</span>
+              <span class="seg-sub">10% Duty + 23% VAT</span>
+            </button>
+            <button id="originNi" type="button" class="seg-btn" data-origin="ni" role="radio" aria-checked="false">
+              <span class="seg-main">N. Ireland</span>
+              <span class="seg-sub">Windsor · VRT only</span>
+            </button>
+            <button id="originEu" type="button" class="seg-btn" data-origin="eu" role="radio" aria-checked="false">
+              <span class="seg-main">EU State</span>
+              <span class="seg-sub">Used · VRT only</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="field-group">
+          <div class="field-label">Fuel / Powertrain</div>
+          <div id="fuelGroup" class="segmented" role="radiogroup" aria-label="Fuel type">
+            <button id="fuelPetrol" type="button" class="seg-btn" data-fuel="petrol" role="radio" aria-checked="false">
+              <span class="seg-main">Petrol / Hybrid</span>
+              <span class="seg-sub">NOx cap €600</span>
+            </button>
+            <button id="fuelDiesel" type="button" class="seg-btn" data-fuel="diesel" role="radio" aria-checked="true">
+              <span class="seg-main">Diesel</span>
+              <span class="seg-sub">NOx cap €4,850</span>
+            </button>
+            <button id="fuelBev" type="button" class="seg-btn" data-fuel="bev" role="radio" aria-checked="false">
+              <span class="seg-main">Electric (BEV)</span>
+              <span class="seg-sub">0 NOx · Relief</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="inputs-grid">
+          <div class="field-group">
+            <label class="field-label" for="omspInput">Irish OMSP (Revenue value)</label>
+            <div class="input-box">
+              <span class="unit-prefix" aria-hidden="true">€</span>
+              <input id="omspInput" type="text" inputmode="decimal" size="1" autocomplete="off" spellcheck="false" value="24,000" dir="ltr">
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="priceInput">Purchase Price</label>
+            <div class="input-box">
+              <button id="currencyToggle" type="button" class="curr-btn" aria-label="Toggle purchase currency between GBP and EUR">£ GBP</button>
+              <input id="priceInput" type="text" inputmode="decimal" size="1" autocomplete="off" spellcheck="false" value="15,500" dir="ltr">
+              <button id="clearPrice" type="button" class="clear-btn" aria-label="Clear purchase price">
+                <svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>
+              </button>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="co2Input">CO₂ Emissions (WLTP)</label>
+            <div class="input-box">
+              <input id="co2Input" type="text" inputmode="numeric" size="1" autocomplete="off" spellcheck="false" value="138" dir="ltr">
+              <span class="unit-suffix" aria-hidden="true">g/km</span>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="noxInput">NOx Emissions</label>
+            <div class="input-box">
+              <input id="noxInput" type="text" inputmode="numeric" size="1" autocomplete="off" spellcheck="false" value="55" dir="ltr">
+              <span class="unit-suffix" aria-hidden="true">mg/km</span>
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="shippingInput">Shipping &amp; Insurance</label>
+            <div class="input-box">
+              <span class="unit-prefix" aria-hidden="true">€</span>
+              <input id="shippingInput" type="text" inputmode="decimal" size="1" autocomplete="off" spellcheck="false" value="450" dir="ltr">
+            </div>
+          </div>
+
+          <div class="field-group">
+            <label class="field-label" for="arrivalDateInput">Ireland Arrival Date</label>
+            <div class="input-box">
+              <input id="arrivalDateInput" type="date" size="1" dir="ltr">
+            </div>
+          </div>
+        </div>
+
+        <details id="reliefsDetails" class="reliefs-box">
+          <summary>Reliefs, FX rate &amp; exemptions (optional)</summary>
+          <div class="reliefs-body">
+            <div class="fx-row">
+              <label for="fxRateInput">Customs FX rate (EUR per £1 GBP)</label>
+              <div class="input-box fx-input-wrap">
+                <input id="fxRateInput" type="text" inputmode="decimal" size="1" autocomplete="off" spellcheck="false" value="1.20" dir="ltr">
+                <span class="unit-suffix" aria-hidden="true">€/£</span>
+              </div>
+            </div>
+            <label class="check-row">
+              <input id="isNewVehicle" type="checkbox">
+              <span>New vehicle (≤ 6 months old or ≤ 6,000 km — 23% IE VAT applies on NI/EU imports)</span>
+            </label>
+            <label class="check-row">
+              <input id="preferentialOrigin" type="checkbox">
+              <span>UK/EU TCA preferential origin proof (0% Customs Duty for GB import)</span>
+            </label>
+            <label class="check-row">
+              <input id="noxMissing" type="checkbox">
+              <span>NOx figure missing on V5C / CoC (Revenue applies fuel max cap)</span>
+            </label>
+            <label class="check-row">
+              <input id="applyBevRelief" type="checkbox" checked>
+              <span>Apply BEV VRT relief (up to €5,000 when OMSP ≤ €40k, tapers to €50k)</span>
+            </label>
+          </div>
+        </details>
+      </section>
+
+      <section id="panelResult" class="panel result-panel" aria-labelledby="tabResult">
+        <div class="print-only-meta" id="printVehicleMeta"></div>
+
+        <div class="result-hero">
+          <div class="result-head">
+            <span class="result-kicker">Estimated Irish Import Taxes</span>
+            <span id="bandBadge" class="status-badge" dir="ltr">Band 14 · 20.00%</span>
+          </div>
+          <div class="hero-row">
+            <div>
+              <output id="totalTaxes" class="hero-amount tabular" dir="ltr">€0</output>
+              <div class="hero-sub">Total Landed Cost: <strong id="totalLanded" class="tabular" dir="ltr">€0</strong></div>
+            </div>
+            <div class="deadline-pill" id="deadlinePill">
+              <span class="deadline-kicker">30-Day NCTS Deadline</span>
+              <strong id="deadlineValue" class="tabular" dir="ltr">—</strong>
+            </div>
+          </div>
+
+          <div class="metrics-strip">
+            <div class="metric-cell">
+              <span class="metric-label">CO₂ VRT</span>
+              <strong id="metricCo2Vrt" class="metric-value tabular" dir="ltr">€0</strong>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">NOx Levy</span>
+              <strong id="metricNox" class="metric-value tabular" dir="ltr">€0</strong>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">Customs Duty</span>
+              <strong id="metricDuty" class="metric-value tabular" dir="ltr">€0</strong>
+            </div>
+            <div class="metric-cell">
+              <span class="metric-label">Import VAT</span>
+              <strong id="metricVat" class="metric-value tabular" dir="ltr">€0</strong>
+            </div>
+          </div>
+        </div>
+
+        <div id="originNote" class="origin-callout"></div>
+
+        <div class="breakdown-wrap">
+          <h2 class="section-title">Line-by-line Revenue calculation</h2>
+          <div class="table-scroll">
+            <table class="band-table">
+              <thead>
+                <tr>
+                  <th scope="col">Component</th>
+                  <th scope="col">Basis / Rule</th>
+                  <th scope="col" class="num">Amount</th>
+                </tr>
+              </thead>
+              <tbody id="breakdownBody"></tbody>
+            </table>
+          </div>
+        </div>
+
+        <div class="action-bar">
+          <button id="shareBtn" type="button" class="btn-primary">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M4 12v7a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-7M12 3v12M7.5 7.5 12 3l4.5 4.5" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>
+            <span data-text="share">Share</span>
+          </button>
+          <button id="copyBtn" type="button" class="btn-secondary">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><rect x="9" y="9" width="11" height="11" rx="2" fill="none" stroke="currentColor" stroke-width="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+            <span data-text="copySummary">Copy summary</span>
+          </button>
+          <button id="printBtn" type="button" class="btn-secondary">
+            <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M6 9V3h12v6M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><rect x="6" y="14" width="12" height="7" fill="none" stroke="currentColor" stroke-width="2"/></svg>
+            <span data-text="printSheet">Print A4</span>
+          </button>
+          <button id="resetBtn" type="button" class="btn-quiet" data-text="clear">Reset</button>
+        </div>
+
+        <p class="disclaimer" data-text="disclaimerShort">For local estimation only — not formal tax or customs advice. Based on 2025–2026 Irish Revenue Commissioners rates (revenue.ie). 100% offline.</p>
+      </section>
+    </div>
   </main>
+
   <dialog aria-labelledby="guide">
-    <form method="dialog">
-      <h2 id="guide" data-text="help">Help</h2>
+    <form method="dialog" class="dialog-header">
+      <h2 id="guide" data-text="help">Help &amp; VRT rules</h2>
       <button id="close" aria-label="Close">×</button>
     </form>
-    <div class="lang-row">
-      <label for="language" data-text="language">Language</label>
-      <select id="language" aria-label="Language"></select>
-    </div>
-    <button id="share" type="button" data-text="share">Share</button>
+
+    <section class="help-section">
+      <h3>Scope &amp; Irish Revenue sources (IE · 2025–2026)</h3>
+      <p>Built for private Category A passenger car imports into <strong>Ireland (IE)</strong> under <strong>Irish Revenue Commissioners</strong> rules (<code>revenue.ie</code>):</p>
+      <ul>
+        <li><strong>CO₂ VRT (20 WLTP bands):</strong> 7% (0–50 g/km, min €140) up to 41% (&gt;190 g/km, min €820) of Revenue’s Irish Open Market Selling Price (OMSP).</li>
+        <li><strong>NOx Levy:</strong> €5/mg for 0–40 mg/km, €15/mg for 41–80 mg/km, €25/mg above 80 mg/km; capped at €600 (petrol/hybrid) or €4,850 (diesel). BEVs pay €0 NOx and qualify for up to €5,000 VRT relief (OMSP ≤ €40k, tapering to €50k).</li>
+        <li><strong>GB vs Northern Ireland:</strong> Great Britain imports attract 10% Customs Duty (unless EU-UK TCA origin proof applies) and 23% Import VAT on Customs Value + Duty. Qualifying NI stock under the Windsor Framework pays VRT + NOx only.</li>
+        <li><strong>30-day rule:</strong> Book an NCTS inspection within 7 days of arrival and complete registration &amp; payment within 30 days.</li>
+      </ul>
+      <p class="help-disclaimer"><strong>Disclaimer:</strong> For local estimation only — not formal legal, tax, or customs advice. Revenue determines the official OMSP at NCTS inspection. All inputs stay 100% on your device.</p>
+    </section>
+
     <!-- web:install -->
-    <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
-    <p data-text="browserUpdates"></p>
-    <span id="updateStatus" role="status"></span>
-    <a id="offline" href="./offline.html" download="ie-vrt-import.html">
-      <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
-    </a>
-    <p data-text="downloadHelp"></p>
-    <details id="versions">
-      <summary data-text="pastTitle">Version history</summary>
-      <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
-      <p data-text="pastHint"></p>
-      <p id="versionNotice" role="status" hidden></p>
-      <ul id="pastVersions"></ul>
-      <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
-    </details>
-    <h3>iPhone / iPad</h3>
-    <p data-text="installApple"></p>
-    <h3>Android</h3>
-    <p data-text="installAndroid"></p>
+    <section class="help-section">
+      <button id="update" type="button" data-text="checkUpdate" hidden>Check for updates and install</button>
+      <p data-text="browserUpdates"></p>
+      <span id="updateStatus" role="status"></span>
+      <a id="offline" href="./offline.html" download="ie-vrt-import.html">
+        <span data-text="download">Download offline HTML</span> <small dir="ltr">Ctrl+S · ⌘S</small>
+      </a>
+      <p data-text="downloadHelp"></p>
+      <details id="versions">
+        <summary data-text="pastTitle">Version history</summary>
+        <div class="current-version"><span data-text="pastCurrent">Current version</span> <bdi id="activeVersion" dir="ltr"></bdi></div>
+        <p data-text="pastHint"></p>
+        <p id="versionNotice" role="status" hidden></p>
+        <ul id="pastVersions"></ul>
+        <button id="allVersions" type="button" data-text="pastAll" hidden>Show all versions</button>
+      </details>
+      <h3>iPhone / iPad</h3>
+      <p data-text="installApple"></p>
+      <h3>Android</h3>
+      <p data-text="installAndroid"></p>
+    </section>
     <!-- /web:install -->
+
     <footer>
       <p data-text="author"></p>
       <div class="footer-links">
@@ -77,6 +322,10 @@
       </div>
     </footer>
   </dialog>
-  <div id="toast" popover="manual" role="status" aria-live="polite"></div>
+
+  <div id="toast" popover="manual" role="status" aria-live="polite">
+    <span id="toastText"></span>
+    <button id="toastUndo" type="button" class="toast-undo" hidden data-text="undo">Undo</button>
+  </div>
 </body>
 </html>

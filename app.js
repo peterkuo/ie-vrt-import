@@ -1,93 +1,410 @@
 'use strict';
 
-const el = id => document.getElementById(id);
-const storageKey = 'ie-vrt-import.language';
-const language = el('language');
-const dialog = document.querySelector('dialog');
-const toast = el('toast');
-let toastTimer = 0;
-function showToast(message, durationMs = 1800) {
-  if (!toast) return;
-  clearTimeout(toastTimer);
-  toast.textContent = String(message ?? '');
-  if (typeof toast.showPopover === 'function') {
-    try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
-    try { toast.showPopover(); } catch {}
-  }
-  toast.classList.add('show');
-  toastTimer = setTimeout(() => {
-    toast.classList.remove('show');
-    if (typeof toast.hidePopover === 'function') {
-      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
-    }
-  }, durationMs);
-}
-let choice = matchLanguage(new URLSearchParams(location.search).get('lang'));
-try { choice ||= matchLanguage(localStorage.getItem(storageKey)); } catch {}
-el('version').textContent = RELEASE;
-language.add(new Option('', 'auto'));
-for (const [code, text] of Object.entries(messages)) language.add(new Option(text.name,code));
+(function () {
+  const calc = window.IE_VRT_CALC;
+  const el = id => document.getElementById(id);
 
-function translate() {
-  const code = choice || detectLanguage(navigator.languages, navigator.language);
-  const t = messages[code];
-  document.documentElement.lang = code;
-  document.documentElement.dir = code === 'ar' ? 'rtl' : 'ltr';
-  language.options[0].textContent = t.auto;
-  language.value = choice || 'auto';
-  for (const id of ['language','help','close']) el(id).setAttribute('aria-label',t[id]);
-  for (const node of document.querySelectorAll('[data-text]')) node.textContent = t[node.dataset.text];
-  const moreApps = el('moreApps');
-  if (moreApps) moreApps.setAttribute('aria-label', t.moreAppsAria);
-  const fb = el('feedback');
-  if (fb) {
-    const ver = typeof RELEASE === 'string' ? RELEASE : '';
-    const params = new URLSearchParams({ app: 'ie-vrt-import', v: ver, lang: code });
-    fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+  const STORAGE_KEY = 'ie-vrt-import.state.v1';
+
+  const PRESETS = {
+    gbDiesel: {
+      origin: 'gb',
+      fuel: 'diesel',
+      omsp: '24,000',
+      price: '15,500',
+      currency: 'GBP',
+      co2: '138',
+      nox: '55',
+      shipping: '450',
+      isNewVehicle: false,
+      preferentialOrigin: false,
+      noxMissing: false,
+      applyBevRelief: true
+    },
+    niHybrid: {
+      origin: 'ni',
+      fuel: 'petrol',
+      omsp: '26,500',
+      price: '18,200',
+      currency: 'GBP',
+      co2: '104',
+      nox: '22',
+      shipping: '200',
+      isNewVehicle: false,
+      preferentialOrigin: false,
+      noxMissing: false,
+      applyBevRelief: true
+    },
+    gbEv: {
+      origin: 'gb',
+      fuel: 'bev',
+      omsp: '32,000',
+      price: '19,800',
+      currency: 'GBP',
+      co2: '0',
+      nox: '0',
+      shipping: '450',
+      isNewVehicle: false,
+      preferentialOrigin: false,
+      noxMissing: false,
+      applyBevRelief: true
+    },
+    euPetrol: {
+      origin: 'eu',
+      fuel: 'petrol',
+      omsp: '22,000',
+      price: '16,500',
+      currency: 'EUR',
+      co2: '124',
+      nox: '34',
+      shipping: '900',
+      isNewVehicle: false,
+      preferentialOrigin: false,
+      noxMissing: false,
+      applyBevRelief: true
+    }
+  };
+
+  function defaultState() {
+    return {
+      ...PRESETS.gbDiesel,
+      fxRate: '1.20',
+      arrivalDate: calc.todayUtcIso(),
+      activePreset: 'gbDiesel',
+      activeTab: 'inputs'
+    };
   }
-}
-language.onchange = () => {
-  choice = matchLanguage(language.value);
-  try {
-    if (choice) localStorage.setItem(storageKey, choice);
-    else localStorage.removeItem(storageKey);
-  } catch {}
-  if (location.protocol !== 'file:') {
-    const url = new URL(location.href);
-    url.searchParams.delete('lang');
-    history.replaceState(null,'',url);
+
+  let state = defaultState();
+  let previousSnapshot = null;
+  let toastTimer = 0;
+
+  function formatEur(cents) {
+    const abs = Math.abs(cents);
+    const euros = Math.floor(abs / 100);
+    const rem = abs % 100;
+    const sign = cents < 0 ? '−' : '';
+    const intPart = euros.toLocaleString('en-IE');
+    if (rem === 0) return `${sign}€${intPart}`;
+    return `${sign}€${intPart}.${String(rem).padStart(2, '0')}`;
   }
-  translate();
-};
-window.addEventListener('languagechange',()=>{ if (!choice) translate(); });
-el('help').onclick = () => dialog.showModal();
-const shareBtn = el('share');
-if (shareBtn) {
-  // For result/interactive apps, move #share to the main page and include a readable summary (R053/R102).
-  shareBtn.onclick = async () => {
-    const code = choice || detectLanguage(navigator.languages, navigator.language);
-    const t = messages[code];
-    const url = /^https?:$/.test(location.protocol) ? location.origin + location.pathname : '';
-    const title = document.title;
-    const summary = url ? `${title} — ${url}` : title;
-    if (typeof navigator.share === 'function') {
-      try {
-        await navigator.share(url ? { title, text: title, url } : { title, text: title });
-        return;
-      } catch (err) {
-        if (err && err.name === 'AbortError') return;
+
+  function formatPercentBps(bps) {
+    return `${(bps / 100).toFixed(2)}%`;
+  }
+
+  function parseFxMilli(raw) {
+    const num = Number(String(raw || '').replace(/[^0-9.]/g, ''));
+    if (!Number.isFinite(num) || num <= 0) return 1200;
+    return Math.max(500, Math.min(3000, Math.round(num * 1000)));
+  }
+
+  function showToast(message, undoHandler) {
+    const toast = el('toast');
+    const toastText = el('toastText');
+    const undoBtn = el('toastUndo');
+    if (!toast || !toastText) return;
+    clearTimeout(toastTimer);
+    toastText.textContent = String(message ?? '');
+    if (undoBtn) {
+      undoBtn.hidden = typeof undoHandler !== 'function';
+      undoBtn.onclick = typeof undoHandler === 'function' ? () => {
+        undoBtn.hidden = true;
+        toast.classList.remove('show');
+        if (typeof toast.hidePopover === 'function') {
+          try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+        }
+        undoHandler();
+      } : null;
+    }
+    if (typeof toast.showPopover === 'function') {
+      try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+      try { toast.showPopover(); } catch {}
+    }
+    toast.classList.add('show');
+    toastTimer = setTimeout(() => {
+      toast.classList.remove('show');
+      if (typeof toast.hidePopover === 'function') {
+        try { if (toast.matches(':popover-open')) toast.hidePopover(); } catch {}
+      }
+    }, undoHandler ? 4200 : 2000);
+  }
+
+  function loadFromHash() {
+    if (!location.hash || location.hash.length < 2) return false;
+    const params = new URLSearchParams(location.hash.slice(1));
+    if (!params.has('omsp') && !params.has('origin')) return false;
+    const next = defaultState();
+    const o = params.get('origin');
+    if (['gb', 'ni', 'eu'].includes(o)) next.origin = o;
+    const f = params.get('fuel');
+    if (['petrol', 'diesel', 'bev'].includes(f)) next.fuel = f;
+    if (params.get('omsp')) next.omsp = params.get('omsp');
+    if (params.get('price')) next.price = params.get('price');
+    const c = params.get('curr');
+    if (c === 'GBP' || c === 'EUR') next.currency = c;
+    if (params.get('co2') !== null) next.co2 = params.get('co2');
+    if (params.get('nox') !== null) next.nox = params.get('nox');
+    if (params.get('ship') !== null) next.shipping = params.get('ship');
+    if (params.get('fx')) next.fxRate = params.get('fx');
+    if (params.get('arr') && calc.parseIsoDateUtc(params.get('arr')) !== null) {
+      next.arrivalDate = params.get('arr');
+    }
+    next.isNewVehicle = params.get('new') === '1';
+    next.preferentialOrigin = params.get('tca') === '1';
+    next.noxMissing = params.get('noxm') === '1';
+    next.applyBevRelief = params.get('bevr') !== '0';
+    next.activePreset = '';
+    state = next;
+    return true;
+  }
+
+  function buildShareUrl() {
+    const params = new URLSearchParams({
+      origin: state.origin,
+      fuel: state.fuel,
+      omsp: state.omsp,
+      price: state.price,
+      curr: state.currency,
+      co2: state.co2,
+      nox: state.nox,
+      ship: state.shipping,
+      fx: state.fxRate,
+      arr: state.arrivalDate
+    });
+    if (state.isNewVehicle) params.set('new', '1');
+    if (state.preferentialOrigin) params.set('tca', '1');
+    if (state.noxMissing) params.set('noxm', '1');
+    if (!state.applyBevRelief) params.set('bevr', '0');
+    const base = /^https?:$/.test(location.protocol)
+      ? location.origin + location.pathname
+      : location.href.split('#')[0];
+    return `${base}#${params.toString()}`;
+  }
+
+  function saveState() {
+    try {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+    } catch {}
+  }
+
+  function restoreState() {
+    if (loadFromHash()) return;
+    try {
+      const raw = localStorage.getItem(STORAGE_KEY);
+      if (!raw) return;
+      const parsed = JSON.parse(raw);
+      if (parsed && typeof parsed === 'object') {
+        state = { ...defaultState(), ...parsed };
+      }
+    } catch {
+      const errBanner = el('errorBanner');
+      if (errBanner) errBanner.hidden = false;
+    }
+  }
+
+  function syncControlsFromState() {
+    const originBtnMap = { gb: 'originGb', ni: 'originNi', eu: 'originEu' };
+    const fuelBtnMap = { petrol: 'fuelPetrol', diesel: 'fuelDiesel', bev: 'fuelBev' };
+    for (const [key, id] of Object.entries(originBtnMap)) {
+      el(id)?.setAttribute('aria-checked', String(key === state.origin));
+    }
+    for (const [key, id] of Object.entries(fuelBtnMap)) {
+      el(id)?.setAttribute('aria-checked', String(key === state.fuel));
+    }
+    const presetMap = {
+      presetGbDiesel: 'gbDiesel',
+      presetNiHybrid: 'niHybrid',
+      presetGbEv: 'gbEv',
+      presetEuPetrol: 'euPetrol'
+    };
+    for (const [id, key] of Object.entries(presetMap)) {
+      el(id)?.classList.toggle('is-active', state.activePreset === key);
+    }
+
+    el('omspInput').value = state.omsp;
+    el('priceInput').value = state.price;
+    el('currencyToggle').textContent = state.currency === 'GBP' ? '£ GBP' : '€ EUR';
+    el('co2Input').value = state.fuel === 'bev' ? '0' : state.co2;
+    el('co2Input').disabled = state.fuel === 'bev';
+    el('noxInput').value = state.fuel === 'bev' ? '0' : state.nox;
+    el('noxInput').disabled = state.fuel === 'bev' || state.noxMissing;
+    el('shippingInput').value = state.shipping;
+    el('arrivalDateInput').value = state.arrivalDate;
+    el('fxRateInput').value = state.fxRate;
+    el('isNewVehicle').checked = state.isNewVehicle;
+    el('preferentialOrigin').checked = state.preferentialOrigin;
+    el('preferentialOrigin').disabled = state.origin !== 'gb';
+    el('noxMissing').checked = state.noxMissing;
+    el('noxMissing').disabled = state.fuel === 'bev';
+    el('applyBevRelief').checked = state.applyBevRelief;
+    el('applyBevRelief').disabled = state.fuel !== 'bev';
+
+    setMobileTab(state.activeTab || 'inputs');
+  }
+
+  function setMobileTab(tab) {
+    state.activeTab = tab === 'result' ? 'result' : 'inputs';
+    const isInputs = state.activeTab === 'inputs';
+    el('tabInputs').setAttribute('aria-selected', String(isInputs));
+    el('tabResult').setAttribute('aria-selected', String(!isInputs));
+    el('panelInputs').classList.toggle('is-active', isInputs);
+    el('panelResult').classList.toggle('is-active', !isInputs);
+  }
+
+  function computeCurrentResult() {
+    return calc.calculateImportTaxes({
+      origin: state.origin,
+      fuel: state.fuel,
+      omspCents: calc.parseCurrencyToCents(state.omsp),
+      priceInputCents: calc.parseCurrencyToCents(state.price),
+      currency: state.currency,
+      eurPerGbpMilli: parseFxMilli(state.fxRate),
+      shippingEurCents: calc.parseCurrencyToCents(state.shipping),
+      co2: state.co2,
+      nox: state.nox,
+      arrivalDate: state.arrivalDate,
+      isNewVehicle: state.isNewVehicle,
+      preferentialOrigin: state.preferentialOrigin,
+      noxMissing: state.noxMissing,
+      applyBevRelief: state.applyBevRelief
+    });
+  }
+
+  function buildRow(label, basis, amountText, rowClass = '') {
+    const tr = document.createElement('tr');
+    if (rowClass) tr.className = rowClass;
+    const td1 = document.createElement('td');
+    td1.textContent = label;
+    const td2 = document.createElement('td');
+    td2.textContent = basis;
+    const td3 = document.createElement('td');
+    td3.className = 'num';
+    td3.textContent = amountText;
+    tr.append(td1, td2, td3);
+    return tr;
+  }
+
+  function render() {
+    const res = computeCurrentResult();
+    const isOverdue = calc.isLawReviewOverdue(new Date(), calc.LAW_META.reviewDue);
+    const reviewBanner = el('lawReviewBanner');
+    if (reviewBanner) reviewBanner.hidden = !isOverdue;
+
+    el('totalTaxes').textContent = formatEur(res.totalTaxesCents);
+    el('totalLanded').textContent = formatEur(res.totalLandedCents);
+    el('mobileTaxesValue').textContent = formatEur(res.totalTaxesCents);
+    el('mobileLandedValue').textContent = formatEur(res.totalLandedCents);
+
+    el('metricCo2Vrt').textContent = formatEur(res.co2VrtPayableCents);
+    el('metricNox').textContent = formatEur(res.noxLevyCents);
+    el('metricDuty').textContent = formatEur(res.customsDutyCents);
+    el('metricVat').textContent = formatEur(res.importVatCents);
+
+    const badgeText = res.bevReliefCents > 0
+      ? `Band 1 · 7.00% − BEV relief`
+      : `Band ${res.co2Band.band} · ${formatPercentBps(res.co2Band.rateBps)}`;
+    el('bandBadge').textContent = badgeText;
+
+    el('deadlineValue').textContent = res.deadline
+      ? `${res.deadline.registerByIso} (book by ${res.deadline.bookByIso})`
+      : 'Enter arrival date';
+
+    const originCallout = el('originNote');
+    originCallout.className = 'origin-callout' + (res.origin === 'gb' ? ' is-warn' : '');
+    if (res.origin === 'gb') {
+      const saveText = res.niSavingsVsGbCents > 0
+        ? ` Sourcing qualifying Windsor Framework stock in Northern Ireland would save ${formatEur(res.niSavingsVsGbCents)} in Customs Duty & VAT.`
+        : '';
+      originCallout.textContent = `Great Britain import: treated as non-EU third country (${res.preferentialOrigin ? '0% TCA origin duty' : '10% Customs Duty'} + 23% Import VAT).${saveText}`;
+    } else if (res.origin === 'ni') {
+      originCallout.textContent = res.isNewVehicle
+        ? 'Northern Ireland (New vehicle ≤ 6 mo / 6,000 km): 0% Customs Duty, 23% Irish VAT + VRT + NOx apply.'
+        : 'Northern Ireland (Windsor Framework): 0% Customs Duty and 0% Import VAT if registered/kept in NI pre-2021 or cleared under EU rules (verify V5C).';
+    } else {
+      originCallout.textContent = res.isNewVehicle
+        ? 'EU Member State (New vehicle ≤ 6 mo / 6,000 km): 0% Customs Duty, 23% Irish VAT + VRT + NOx apply.'
+        : 'EU Member State (Used vehicle > 6 mo & > 6,000 km): 0% Customs Duty and 0% Irish Import VAT — VRT & NOx only.';
+    }
+
+    const originLabel = res.origin === 'gb' ? 'Great Britain (GB)' : res.origin === 'ni' ? 'Northern Ireland (NI)' : 'EU Member State';
+    const fuelLabel = res.fuel === 'bev' ? 'BEV' : res.fuel === 'diesel' ? 'Diesel' : 'Petrol/Hybrid';
+    el('printVehicleMeta').textContent =
+      `Ireland Revenue Import Estimate (${calc.LAW_META.taxYear}) · Origin: ${originLabel} · Fuel: ${fuelLabel} · OMSP: ${formatEur(res.omspCents)} · CO2: ${res.co2Band.co2} g/km · NOx: ${res.nox.missingApplied ? 'Unknown (max cap)' : res.nox.noxMgKm + ' mg/km'}`;
+
+    const tbody = el('breakdownBody');
+    const rows = [];
+    const co2Basis = res.minFloorApplied
+      ? `${res.co2Band.label} (${formatPercentBps(res.co2Band.rateBps)}, min ${formatEur(res.co2Band.minCents)})`
+      : `${formatEur(res.omspCents)} × ${formatPercentBps(res.co2Band.rateBps)} (${res.co2Band.label})`;
+    rows.push(buildRow('CO₂ VRT (Cat. A)', co2Basis, formatEur(res.co2VrtBeforeReliefCents)));
+
+    if (res.bevReliefCents > 0) {
+      rows.push(buildRow('BEV VRT Relief', 'Up to €5,000 (OMSP ≤ €40k, tapers to €50k)', `−${formatEur(res.bevReliefCents)}`, 'is-relief'));
+    }
+
+    let noxBasis = 'BEV exempt (€0)';
+    if (res.fuel !== 'bev') {
+      if (res.nox.missingApplied) {
+        noxBasis = `Missing NOx — ${res.fuel} cap`;
+      } else {
+        const capLabel = res.nox.capped ? ` · capped ${formatEur(res.nox.capCents)}` : '';
+        noxBasis = `${res.nox.noxMgKm} mg/km (€5/€15/€25 tiers${capLabel})`;
       }
     }
+    rows.push(buildRow('NOx Levy', noxBasis, formatEur(res.noxLevyCents)));
+    rows.push(buildRow('Total VRT', 'CO₂ VRT + NOx Levy (NCTS)', formatEur(res.totalVrtCents), 'is-total'));
+
+    const priceBasis = state.currency === 'GBP'
+      ? `£${(res.priceInputCents / 100).toLocaleString('en-GB', { maximumFractionDigits: 2 })} @ ${(res.eurPerGbpMilli / 1000).toFixed(2)} + ${formatEur(res.shippingEurCents)} ship`
+      : `${formatEur(res.priceEurCents)} + ${formatEur(res.shippingEurCents)} ship`;
+    const valueLabel = res.origin === 'gb' ? 'Customs Value' : 'Vehicle + Shipping';
+    rows.push(buildRow(valueLabel, priceBasis, formatEur(res.customsValueEurCents)));
+
+    const dutyBasis = res.origin === 'gb'
+      ? (res.preferentialOrigin ? '0% (UK/EU TCA origin proof)' : '10% WTO tariff on Customs Value')
+      : '0% (NI / EU origin)';
+    rows.push(buildRow('Customs Duty', dutyBasis, formatEur(res.customsDutyCents)));
+
+    let vatBasis = '0% (Used NI/EU stock)';
+    if (res.importVatCents > 0) {
+      vatBasis = res.origin === 'gb'
+        ? `23% of ${formatEur(res.vatBaseCents)} (Customs Value + Duty)`
+        : `23% of ${formatEur(res.vatBaseCents)} (New vehicle price)`;
+    }
+    rows.push(buildRow('Import VAT (23%)', vatBasis, formatEur(res.importVatCents)));
+
+    rows.push(buildRow('Total Taxes', 'VRT + NOx + Duty + VAT', formatEur(res.totalTaxesCents), 'is-total'));
+    rows.push(buildRow('Landed Cost', 'Price + Shipping + All Taxes', formatEur(res.totalLandedCents), 'is-total'));
+
+    tbody.replaceChildren(...rows);
+  }
+
+  function buildSummaryText() {
+    const res = computeCurrentResult();
+    const originName = res.origin === 'gb' ? 'Great Britain' : res.origin === 'ni' ? 'Northern Ireland' : 'EU';
+    const lines = [
+      `IE Car Import VRT & NOx (${calc.LAW_META.taxYear})`,
+      `Origin: ${originName} | Fuel: ${res.fuel.toUpperCase()} | OMSP: ${formatEur(res.omspCents)} | CO2: ${res.co2Band.co2} g/km | NOx: ${res.nox.missingApplied ? 'Max cap' : res.nox.noxMgKm + ' mg/km'}`,
+      `CO2 VRT: ${formatEur(res.co2VrtPayableCents)} | NOx Levy: ${formatEur(res.noxLevyCents)} | Total VRT: ${formatEur(res.totalVrtCents)}`,
+      `Customs Duty: ${formatEur(res.customsDutyCents)} | Import VAT: ${formatEur(res.importVatCents)}`,
+      `Total Irish Taxes: ${formatEur(res.totalTaxesCents)} | Total Landed Cost: ${formatEur(res.totalLandedCents)}`
+    ];
+    if (res.deadline) lines.push(`30-day NCTS deadline: ${res.deadline.registerByIso}`);
+    return lines.join('\n');
+  }
+
+  async function copyText(text, okMsg) {
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
       try {
-        await navigator.clipboard.writeText(summary);
-        showToast(t.shareCopied);
-        return;
+        await navigator.clipboard.writeText(text);
+        showToast(okMsg);
+        return true;
       } catch {}
     }
     try {
       const area = document.createElement('textarea');
-      area.value = summary;
+      area.value = text;
       area.setAttribute('readonly', '');
       area.style.position = 'fixed';
       area.style.opacity = '0';
@@ -95,17 +412,187 @@ if (shareBtn) {
       area.select();
       const ok = document.execCommand('copy');
       area.remove();
-      showToast(ok ? t.shareCopied : t.shareFailed);
+      showToast(ok ? okMsg : messages.en.shareFailed);
+      return ok;
     } catch {
-      showToast(t.shareFailed);
+      showToast(messages.en.shareFailed);
+      return false;
     }
-  };
-}
-translate();
+  }
 
-// Replace this demo with the actual tool.
-let count = 0;
-const show = n => { count = n; el('value').textContent = String(n); };
-el('add').onclick = () => show(count + 1);
-el('subtract').onclick = () => show(count - 1);
-el('reset').onclick = () => show(0);
+  function applyPreset(key) {
+    if (!PRESETS[key]) return;
+    previousSnapshot = { ...state };
+    state = {
+      ...state,
+      ...PRESETS[key],
+      activePreset: key
+    };
+    syncControlsFromState();
+    saveState();
+    render();
+    showToast(messages.en.presetLoaded, () => {
+      if (!previousSnapshot) return;
+      state = previousSnapshot;
+      previousSnapshot = null;
+      syncControlsFromState();
+      saveState();
+      render();
+      showToast(messages.en.undone);
+    });
+  }
+
+  function bindEvents() {
+    el('originGroup').addEventListener('click', e => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn || !btn.dataset.origin) return;
+      state.origin = btn.dataset.origin;
+      state.activePreset = '';
+      syncControlsFromState();
+      saveState();
+      render();
+    });
+
+    el('fuelGroup').addEventListener('click', e => {
+      const btn = e.target.closest('.seg-btn');
+      if (!btn || !btn.dataset.fuel) return;
+      state.fuel = btn.dataset.fuel;
+      state.activePreset = '';
+      syncControlsFromState();
+      saveState();
+      render();
+    });
+
+    el('presetGbDiesel').onclick = () => applyPreset('gbDiesel');
+    el('presetNiHybrid').onclick = () => applyPreset('niHybrid');
+    el('presetGbEv').onclick = () => applyPreset('gbEv');
+    el('presetEuPetrol').onclick = () => applyPreset('euPetrol');
+
+    el('currencyToggle').onclick = () => {
+      state.currency = state.currency === 'GBP' ? 'EUR' : 'GBP';
+      state.activePreset = '';
+      syncControlsFromState();
+      saveState();
+      render();
+    };
+
+    el('clearPrice').onclick = () => {
+      state.price = '';
+      state.activePreset = '';
+      el('priceInput').value = '';
+      el('priceInput').focus();
+      saveState();
+      render();
+    };
+
+    const bindInput = (id, field) => {
+      const node = el(id);
+      if (!node) return;
+      node.oninput = () => {
+        state[field] = node.value;
+        state.activePreset = '';
+        saveState();
+        render();
+      };
+    };
+
+    bindInput('omspInput', 'omsp');
+    bindInput('priceInput', 'price');
+    bindInput('co2Input', 'co2');
+    bindInput('noxInput', 'nox');
+    bindInput('shippingInput', 'shipping');
+    bindInput('arrivalDateInput', 'arrivalDate');
+    bindInput('fxRateInput', 'fxRate');
+
+    const bindCheck = (id, field) => {
+      const node = el(id);
+      if (!node) return;
+      node.onchange = () => {
+        state[field] = node.checked;
+        state.activePreset = '';
+        syncControlsFromState();
+        saveState();
+        render();
+      };
+    };
+
+    bindCheck('isNewVehicle', 'isNewVehicle');
+    bindCheck('preferentialOrigin', 'preferentialOrigin');
+    bindCheck('noxMissing', 'noxMissing');
+    bindCheck('applyBevRelief', 'applyBevRelief');
+
+    el('tabInputs').onclick = () => { setMobileTab('inputs'); saveState(); };
+    el('tabResult').onclick = () => { setMobileTab('result'); saveState(); };
+    el('viewBreakdownBtn').onclick = () => { setMobileTab('result'); saveState(); };
+
+    el('shareBtn').onclick = async () => {
+      const url = buildShareUrl();
+      const summary = buildSummaryText();
+      if (typeof navigator.share === 'function') {
+        try {
+          await navigator.share({ title: document.title, text: summary, url });
+          return;
+        } catch (err) {
+          if (err && err.name === 'AbortError') return;
+        }
+      }
+      await copyText(`${summary}\n${url}`, messages.en.shareCopied);
+    };
+
+    el('copyBtn').onclick = () => copyText(`${buildSummaryText()}\n${buildShareUrl()}`, messages.en.copiedSummary);
+    el('printBtn').onclick = () => window.print();
+
+    el('resetBtn').onclick = () => {
+      previousSnapshot = { ...state };
+      state = defaultState();
+      syncControlsFromState();
+      saveState();
+      render();
+      showToast(messages.en.resetDone, () => {
+        if (!previousSnapshot) return;
+        state = previousSnapshot;
+        previousSnapshot = null;
+        syncControlsFromState();
+        saveState();
+        render();
+        showToast(messages.en.undone);
+      });
+    };
+
+    el('recoverBtn').onclick = () => {
+      try { localStorage.removeItem(STORAGE_KEY); } catch {}
+      el('errorBanner').hidden = true;
+      state = defaultState();
+      syncControlsFromState();
+      render();
+    };
+
+    const dialog = document.querySelector('dialog');
+    el('help').onclick = () => dialog.showModal();
+  }
+
+  function initStaticShell() {
+    document.documentElement.lang = 'en';
+    document.documentElement.dir = 'ltr';
+    el('version').textContent = RELEASE;
+    for (const node of document.querySelectorAll('[data-text]')) {
+      const key = node.dataset.text;
+      if (messages.en[key]) node.textContent = messages.en[key];
+    }
+    const moreApps = el('moreApps');
+    if (moreApps) moreApps.setAttribute('aria-label', messages.en.moreAppsAria);
+    const fb = el('feedback');
+    if (fb) {
+      const params = new URLSearchParams({ app: 'ie-vrt-import', v: RELEASE, lang: 'en' });
+      fb.setAttribute('href', 'https://peterkuo.github.io/webApps/feedback/?' + params.toString());
+    }
+  }
+
+  window.hasCustomCalculation = () => state.activePreset !== 'gbDiesel';
+
+  initStaticShell();
+  restoreState();
+  syncControlsFromState();
+  bindEvents();
+  render();
+})();

@@ -1,6 +1,8 @@
-# ie-vrt-import
+# IE Car Import VRT & NOx
 
-A starter counter for iPhone, iPad, Android phones and tablets, and desktop browsers. Press + or − to count. Clear resets the value. The count is kept in memory.
+Offline calculator for importing Category A passenger cars into **Ireland (`IE`)** under 2025–2026 **Irish Revenue Commissioners** rules (`revenue.ie`). Estimate **CO₂ VRT** (20 WLTP bands, 7%–41% of OMSP with minimum VRT floor and BEV relief), **NOx emissions levy** (€5/€15/€25 mg/km tiers with petrol €600 and diesel €4,850 caps), and **Great Britain vs Northern Ireland / EU** Customs Duty (10%) and Import VAT (23%), plus the 30-day NCTS registration deadline.
+
+> **Disclaimer:** For local estimation only — not formal legal, tax, or customs advice. All calculations stay 100% on your device.
 
 ## Page views
 
@@ -16,7 +18,7 @@ With the page focused, use Ctrl+S, ⌘S or **? → Download offline HTML**. Open
 
 For iPhone and iPad, use Safari’s Share menu and Add to Home Screen. For Android phones and tablets, open Chrome’s menu and choose Install or Add to Home screen. Launch once online to cache the app.
 
-Automatic uses the browser’s primary language or English if unsupported. Choose from 18 languages. Only the language preference is saved locally.
+The current `v001 · Beta` release is single-language English (`en`) tailored for Ireland (`data-region="IE"`). Settings and calculation inputs stay locally in your browser (`localStorage`) and shareable `#hash` fragments.
 
 ## Version history
 
@@ -34,9 +36,7 @@ node --test tools/verify.mjs
 node tools/preview.mjs
 ```
 
-Check that origin/main reflects the last push. The first preview uses v001. Changes after a release use its next number. Starting the preview server also prepares the version and offline build. Repeat the preparation command after edits to regenerate the download without advancing the number. An unchanged published checkout keeps its original version.
-
-Open [the preview](http://127.0.0.1:4173/). A different port can be passed as the last argument. After release authorization, use `node tools/publish.mjs` on clean main with the confirmed origin. Fill all 18 localized display names in `tools/directory-names.json` before publishing. Both Chinese entries need Chinese text. The initial test skips an entirely blank map. The publisher always checks the names before archiving or pushing and verifies the preview number against the remote. The publisher uses the sibling webapp-kit and webApps checkouts and authenticated GitHub CLI to verify the public deployment and update the shared directory. Retry the same command after fixing a failed sync. Check the live UI separately.
+Open [the preview](http://127.0.0.1:4173/). After release authorization, use `node tools/publish.mjs` on clean `main` with the confirmed origin. All 18 localized display names in `tools/directory-names.json` are populated.
 
 ## Author and license
 

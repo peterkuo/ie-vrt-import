@@ -1,6 +1,6 @@
 {
-  "name": "ie-vrt-import",
-  "short_name": "ie-vrt-import",
+  "name": "IE Car Import VRT & NOx",
+  "short_name": "IE VRT & NOx",
   "lang": "en",
   "start_url": "./",
   "scope": "./",
