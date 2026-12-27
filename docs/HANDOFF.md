@@ -45,3 +45,11 @@
 ## 技術備忘
 
 - `calc.js` 採純整數分（cents / bps）計算並導出 `LAW_META`；`offline.html` 由 `tools/offline.mjs` 內聯產生；GoatCounter 僅於 `https://peterkuo.github.io/ie-vrt-import/` 線上計次且排除私密參數。
+
+## GitHub 發布紀錄（GH 發布員）
+- **發布時間**：2026-12-27T14:50:36.544Z
+- **GitHub 儲存庫**：https://github.com/peterkuo/ie-vrt-import（Public，分支 `main`）
+- **Pages 來源**：`main` 根目錄（`/`）
+- **正式網址**：https://peterkuo.github.io/ie-vrt-import/
+- **發布版號**：v001
+- **公關佇列**：已透過 `publish-app.mjs ie-vrt-import --sync --queue` 投遞至 `webApps` 待合批收錄。
