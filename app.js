@@ -285,7 +285,34 @@
     return tr;
   }
 
+  // Validate the complete amount before parsing, saving or sharing it.
+  function validPrice() {
+    const input = document.getElementById('priceInput');
+    const raw = input.value.trim();
+    const valid = /^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(raw);
+    if (input.getAttribute('aria-invalid') === String(!valid)) return valid;
+    input.setAttribute('aria-invalid', String(!valid));
+    input.style.outline = valid ? '' : '2px solid currentColor';
+    let hint = document.getElementById('amountFormatHint');
+    if (!hint) {
+      hint = document.createElement('small');
+      hint.id = 'amountFormatHint';
+      hint.setAttribute('role', 'alert');
+      hint.textContent = '⚠ 1234.56';
+      input.parentElement.after(hint);
+      input.setAttribute('aria-errormessage', hint.id);
+    }
+    hint.hidden = valid;
+    for (const node of document.querySelectorAll('#panelResult, #mobileSummaryBar')) {
+      if (valid) node.style.removeProperty('display');
+      else node.style.setProperty('display', 'none', 'important');
+    }
+    for (const button of document.querySelectorAll('#shareBtn, #copyBtn, #printBtn, #tabResult, #viewBreakdownBtn')) button.disabled = !valid;
+    return valid;
+  }
+
   function render() {
+    if (!validPrice()) return;
     const res = computeCurrentResult();
     const isOverdue = calc.isLawReviewOverdue(new Date(), calc.LAW_META.reviewDue);
     const reviewBanner = el('lawReviewBanner');
@@ -489,6 +516,7 @@
       const node = el(id);
       if (!node) return;
       node.oninput = () => {
+        if (field === 'price' && !validPrice()) return;
         state[field] = node.value;
         state.activePreset = '';
         saveState();
