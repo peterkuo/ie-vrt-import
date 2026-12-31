@@ -47,7 +47,8 @@ const messages = {
     "tabInputs": "Estimator",
     "tabResult": "Breakdown & Print",
     "disclaimerShort": "For local estimation only — not formal tax or customs advice. Based on 2025–2026 Irish Revenue Commissioners rates (revenue.ie). 100% offline.",
-    "reviewOverdueNotice": "Notice: 2025–2026 tax-year review date has passed — verify the latest VRT bands and rates on revenue.ie. Calculation remains open below."
+    "reviewOverdueNotice": "Notice: 2025–2026 tax-year review date has passed — verify the latest VRT bands and rates on revenue.ie. Calculation remains open below.",
+    "shareApp": "Share this app"
   }
 };
 

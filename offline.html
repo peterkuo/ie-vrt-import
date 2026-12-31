@@ -1171,6 +1171,7 @@ dialog footer p { margin: 0; }
     <p data-text="fixedVersion"></p>
 
     <footer>
+      <p class="help-share-row"><button type="button" id="helpShareApp" class="help-share-app" data-text="shareApp">Share this app</button></p>
       <p data-text="author"></p>
       <div class="footer-links">
         <a id="moreApps" href="https://peterkuo.github.io/webApps/" target="_blank" rel="noopener noreferrer" data-text="moreApps">More apps by TaiOne ↗</a>
@@ -1205,7 +1206,7 @@ SOFTWARE.</pre></details>
     <button id="toastUndo" type="button" class="toast-undo" hidden data-text="undo">Undo</button>
   </div>
 <script>
-const RELEASE = 'v003';
+const RELEASE = 'v004';
 </script>
 <script>
 'use strict';
@@ -1257,7 +1258,8 @@ const messages = {
     "tabInputs": "Estimator",
     "tabResult": "Breakdown & Print",
     "disclaimerShort": "For local estimation only — not formal tax or customs advice. Based on 2025–2026 Irish Revenue Commissioners rates (revenue.ie). 100% offline.",
-    "reviewOverdueNotice": "Notice: 2025–2026 tax-year review date has passed — verify the latest VRT bands and rates on revenue.ie. Calculation remains open below."
+    "reviewOverdueNotice": "Notice: 2025–2026 tax-year review date has passed — verify the latest VRT bands and rates on revenue.ie. Calculation remains open below.",
+    "shareApp": "Share this app"
   }
 };
 
@@ -9828,6 +9830,20 @@ function mountCalculatorWorkbench(config) {
   syncControlsFromState();
   bindEvents();
   render();
+})();
+
+;(() => {
+  const b = typeof document !== 'undefined' && document.getElementById('helpShareApp');
+  if (!b || b.dataset.boundShareApp) return;
+  b.dataset.boundShareApp = '1';
+  b.addEventListener('click', async () => {
+    const u = (location.protocol === 'http:' || location.protocol === 'https:') ? (location.origin + location.pathname) : location.href;
+    const title = document.title || '';
+    try {
+      if (navigator.share) { await navigator.share({ title, url: u }); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(u); } catch { window.prompt('URL', u); }
+  });
 })();
 </script>
 </body>
