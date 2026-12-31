@@ -1,0 +1,758 @@
+{
+  "schemaVersion": "1.0.0",
+  "appId": "ie-vrt-import",
+  "cases": [
+    {
+      "id": "IE-LAW-SPEC-CASE1-BEV-35K",
+      "kind": "official-example",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ie-vrt-2025-2026",
+      "sourceRefs": [
+        "Finance-Act-1992-s132",
+        "Revenue-IE-EV-Relief-S2",
+        "docs/LAW-SPEC.md#Case1"
+      ],
+      "input": {
+        "origin": "ni",
+        "fuel": "bev",
+        "currency": "EUR",
+        "omsp": "35000",
+        "price": "25000",
+        "shipping": "0",
+        "eurPerGbp": "1.20",
+        "co2": "0",
+        "nox": "0",
+        "isNewVehicle": false,
+        "preferentialOrigin": false,
+        "noxMissing": false,
+        "applyBevRelief": true
+      },
+      "expected": {
+        "co2VrtBeforeReliefCents": "245000",
+        "bevMaxReliefAllowed": "500000",
+        "bevReliefCents": "245000",
+        "co2VrtPayableCents": "0",
+        "noxLevyCents": "0",
+        "totalVrtCents": "0",
+        "totalTaxesCents": "0",
+        "totalLandedCents": "2500000"
+      },
+      "derivation": [
+        "CO2 0 g/km -> Band 1 (7%, min €140): 35,000 * 7% = €2,450.00 (245,000 cents)",
+        "BEV OMSP €35,000 <= €40,000 -> max relief €5,000.00, capped at VRT €2,450.00 -> CO2 VRT payable = €0.00",
+        "BEV exempt from NOx levy -> €0.00; NI used vehicle -> €0 duty & €0 VAT -> total taxes €0.00"
+      ]
+    },
+    {
+      "id": "IE-LAW-SPEC-CASE2-BEV-45K-TAPER",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ie-vrt-2025-2026",
+      "sourceRefs": [
+        "Revenue-IE-EV-Relief-S2",
+        "docs/LAW-SPEC.md#Case2"
+      ],
+      "input": {
+        "origin": "ni",
+        "fuel": "bev",
+        "currency": "EUR",
+        "omsp": "45000",
+        "price": "30000",
+        "shipping": "0",
+        "eurPerGbp": "1.20",
+        "co2": "0",
+        "nox": "0",
+        "isNewVehicle": false,
+        "preferentialOrigin": false,
+        "noxMissing": false,
+        "applyBevRelief": true
+      },
+      "expected": {
+        "co2VrtBeforeReliefCents": "315000",
+        "bevMaxReliefAllowed": "250000",
+        "bevReliefCents": "250000",
+        "co2VrtPayableCents": "65000",
+        "totalVrtCents": "65000",
+        "totalTaxesCents": "65000",
+        "totalLandedCents": "3065000"
+      },
+      "derivation": [
+        "CO2 0 g/km -> Band 1 (7%): 45,000 * 7% = €3,150.00 (315,000 cents)",
+        "Tapered BEV relief = 5,000 * (50,000 - 45,000) / 10,000 = €2,500.00 (250,000 cents)",
+        "Total VRT = 3,150.00 - 2,500.00 = €650.00 (65,000 cents)"
+      ]
+    },
+    {
+      "id": "IE-LAW-SPEC-CASE3-BEV-60K-NO-RELIEF",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ie-vrt-2025-2026",
+      "sourceRefs": [
+        "Revenue-IE-EV-Relief-S2",
+        "docs/LAW-SPEC.md#Case3"
+      ],
+      "input": {
+        "origin": "ni",
+        "fuel": "bev",
+        "currency": "EUR",
+        "omsp": "60000",
+        "price": "42000",
+        "shipping": "0",
+        "eurPerGbp": "1.20",
+        "co2": "0",
+        "nox": "0",
+        "isNewVehicle": false,
+        "preferentialOrigin": false,
+        "noxMissing": false,
+        "applyBevRelief": true
+      },
+      "expected": {
+        "co2VrtBeforeReliefCents": "420000",
+        "bevMaxReliefAllowed": "0",
+        "bevReliefCents": "0",
+        "co2VrtPayableCents": "420000",
+        "totalVrtCents": "420000",
+        "totalTaxesCents": "420000"
+      },
+      "derivation": [
+        "CO2 0 g/km -> Band 1 (7%): 60,000 * 7% = €4,200.00 (420,000 cents)",
+        "OMSP €60,000 >= €50,000 -> BEV relief = €0.00; Total VRT = €4,200.00"
+      ]
+    },
+    {
+      "id": "IE-LAW-SPEC-CASE4-PETROL-20K-CO2-50-NOX-40",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ie-vrt-2025-2026",
+      "sourceRefs": [
+        "Revenue-IE-VRT-S1",
+        "docs/LAW-SPEC.md#Case4"
+      ],
+      "input": {
+        "origin": "eu",
+        "fuel": "petrol",
+        "currency": "EUR",
+        "omsp": "20000",
+        "price": "14000",
+        "shipping": "0",
+        "eurPerGbp": "1.20",
+        "co2": "50",
+        "nox": "40",
+        "isNewVehicle": false,
+        "preferentialOrigin": false,
+        "noxMissing": false,
+        "applyBevRelief": true
+      },
+      "expected": {
+        "co2BandNum": "1",
+        "co2RateBps": "700",
+        "co2VrtPayableCents": "140000",
+        "noxTier1Cents": "20000",
+        "noxTier2Cents": "0",
+        "noxTier3Cents": "0",
+        "noxLevyCents": "20000",
+        "totalVrtCents": "160000",
+        "totalTaxesCents": "160000"
+      },
+      "derivation": [
+        "CO2 50 g/km -> Band 1 inclusive upper bound (7%): 20,000 * 7% = €1,400.00",
+        "NOx 40 mg/km -> 40 * €5 = €200.00",
+        "Total VRT = €1,400.00 + €200.00 = €1,600.00 (160,000 cents)"
+      ]
+    },
+    {
+      "id": "IE-LAW-SPEC-CASE5-DIESEL-30K-CO2-200-NOX-100",
+      "kind": "boundary",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ie-vrt-2025-2026",
+      "sourceRefs": [
+        "Revenue-IE-VRT-S1",
+        "docs/LAW-SPEC.md#Case5"
+      ],
+      "input": {
+        "origin": "eu",
+        "fuel": "diesel",
+        "currency": "EUR",
+        "omsp": "30000",
+        "price": "20000",
+        "shipping": "0",
+        "eurPerGbp": "1.20",
+        "co2": "200",
+        "nox": "100",
+        "isNewVehicle": false,
+        "preferentialOrigin": false,
+        "noxMissing": false,
+        "applyBevRelief": true
+      },
+      "expected": {
+        "co2BandNum": "20",
+        "co2RateBps": "4100",
+        "co2VrtPayableCents": "1230000",
+        "noxTier1Cents": "20000",
+        "noxTier2Cents": "60000",
+        "noxTier3Cents": "50000",
+        "noxLevyCents": "130000",
+        "totalVrtCents": "1360000",
+        "totalTaxesCents": "1360000"
+      },
+      "derivation": [
+        "CO2 200 g/km (> 190) -> Band 20 (41%): 30,000 * 41% = €12,300.00",
+        "NOx 100 mg/km -> 40*€5 (€200) + 40*€15 (€600) + 20*€25 (€500) = €1,300.00",
+        "Total VRT = €12,300.00 + €1,300.00 = €13,600.00 (1,360,000 cents)"
+      ]
+    },
+    {
+      "id": "IE-GB-DIESEL-DEFAULT-PRESET",
+      "kind": "normal",
+      "origin": "historical-regression",
+      "ruleVersion": "ie-vrt-2025-2026",
+      "sourceRefs": [
+        "ie-vrt-import/tools/verify.mjs",
+        "Revenue-IE-VRT-S1"
+      ],
+      "input": {
+        "origin": "gb",
+        "fuel": "diesel",
+        "currency": "GBP",
+        "omsp": "24000",
+        "price": "15500",
+        "shipping": "450",
+        "eurPerGbp": "1.20",
+        "co2": "138",
+        "nox": "55",
+        "isNewVehicle": false,
+        "preferentialOrigin": false,
+        "noxMissing": false,
+        "applyBevRelief": true
+      },
+      "expected": {
+        "priceEurCents": "1860000",
+        "customsValueEurCents": "1905000",
+        "customsDutyCents": "190500",
+        "vatBaseCents": "2095500",
+        "importVatCents": "481965",
+        "co2VrtPayableCents": "480000",
+        "noxLevyCents": "42500",
+        "totalVrtCents": "522500",
+        "totalTaxesCents": "1194965",
+        "totalLandedCents": "3099965",
+        "niSavingsVsGbCents": "672465"
+      },
+      "derivation": [
+        "£15,500 * 1.20 = €18,600.00; Customs Value = €18,600.00 + €450.00 = €19,050.00",
+        "Duty 10% = €1,905.00; VAT Base = €20,955.00; 23% Import VAT = €4,819.65 (481,965 cents)",
+        "CO2 138 g/km -> Band 14 (20%): €24,000 * 20% = €4,800.00; NOx 55 = 40*5 + 15*15 = €425.00 -> Total VRT €5,225.00",
+        "Total Taxes = 5,225.00 + 1,905.00 + 4,819.65 = €11,949.65; Total Landed = €19,050.00 + €11,949.65 = €30,999.65"
+      ]
+    },
+    {
+      "id": "IE-NI-NEW-VEHICLE-VAT-EX-SHIP",
+      "kind": "normal",
+      "origin": "historical-regression",
+      "ruleVersion": "ie-vrt-2025-2026",
+      "sourceRefs": [
+        "ie-vrt-import/tools/verify.mjs",
+        "EU-New-Means-of-Transport-VAT"
+      ],
+      "input": {
+        "origin": "ni",
+        "fuel": "petrol",
+        "currency": "EUR",
+        "omsp": "30000",
+        "price": "20000",
+        "shipping": "500",
+        "eurPerGbp": "1.20",
+        "co2": "115",
+        "nox": "20",
+        "isNewVehicle": true,
+        "preferentialOrigin": false,
+        "noxMissing": false,
+        "applyBevRelief": true
+      },
+      "expected": {
+        "customsDutyCents": "0",
+        "vatBaseCents": "2000000",
+        "importVatCents": "460000",
+        "co2BandNum": "9",
+        "co2RateBps": "1525",
+        "co2VrtPayableCents": "457500",
+        "noxLevyCents": "10000",
+        "totalVrtCents": "467500",
+        "totalTaxesCents": "927500",
+        "totalLandedCents": "2977500"
+      },
+      "derivation": [
+        "NI new vehicle: 0% Duty, 23% IE VAT on vehicle price €20,000 (excl. shipping) = €4,600.00",
+        "CO2 115 g/km -> Band 9 (15.25%): €30,000 * 15.25% = €4,575.00; NOx 20 = €100.00 -> VRT €4,675.00",
+        "Total Taxes = €9,275.00; Total Landed = €20,500.00 + €9,275.00 = €29,775.00"
+      ]
+    },
+    {
+      "id": "IE-CO2-MIN-FLOOR-LOW-OMSP",
+      "kind": "boundary",
+      "origin": "historical-regression",
+      "ruleVersion": "ie-vrt-2025-2026",
+      "sourceRefs": [
+        "ie-vrt-import/tools/verify.mjs",
+        "Revenue-IE-VRT-S1"
+      ],
+      "input": {
+        "origin": "ni",
+        "fuel": "petrol",
+        "currency": "EUR",
+        "omsp": "1000",
+        "price": "800",
+        "shipping": "0",
+        "eurPerGbp": "1.20",
+        "co2": "45",
+        "nox": "0",
+        "isNewVehicle": false,
+        "preferentialOrigin": false,
+        "noxMissing": false,
+        "applyBevRelief": true
+      },
+      "expected": {
+        "rawCo2VrtCents": "7000",
+        "minFloorApplied": true,
+        "co2VrtPayableCents": "14000",
+        "totalVrtCents": "14000"
+      },
+      "derivation": [
+        "CO2 45 g/km -> Band 1 (7%, min €140): €1,000 * 7% = €70.00 < €140.00 -> min floor €140.00 applies"
+      ]
+    },
+    {
+      "id": "IE-NOX-PETROL-600-CAP",
+      "kind": "boundary",
+      "origin": "historical-regression",
+      "ruleVersion": "ie-vrt-2025-2026",
+      "sourceRefs": [
+        "ie-vrt-import/tools/verify.mjs",
+        "Revenue-IE-NOx-Cap"
+      ],
+      "input": {
+        "origin": "ni",
+        "fuel": "petrol",
+        "currency": "EUR",
+        "omsp": "15000",
+        "price": "10000",
+        "shipping": "0",
+        "eurPerGbp": "1.20",
+        "co2": "120",
+        "nox": "68",
+        "isNewVehicle": false,
+        "preferentialOrigin": false,
+        "noxMissing": false,
+        "applyBevRelief": true
+      },
+      "expected": {
+        "noxTieredUncapped": "62000",
+        "noxCapped": true,
+        "noxLevyCents": "60000"
+      },
+      "derivation": [
+        "NOx 68 mg/km -> 40 * €5 (€200) + 28 * €15 (€420) = €620.00 -> capped at petrol maximum €600.00"
+      ]
+    },
+    {
+      "id": "IE-NOX-DIESEL-MISSING-4850-CAP",
+      "kind": "boundary",
+      "origin": "historical-regression",
+      "ruleVersion": "ie-vrt-2025-2026",
+      "sourceRefs": [
+        "Revenue-IE-NOx-Cap",
+        "ie-vrt-import/tools/verify.mjs"
+      ],
+      "input": {
+        "origin": "ni",
+        "fuel": "diesel",
+        "currency": "EUR",
+        "omsp": "15000",
+        "price": "10000",
+        "shipping": "0",
+        "eurPerGbp": "1.20",
+        "co2": "140",
+        "nox": "10",
+        "isNewVehicle": false,
+        "preferentialOrigin": false,
+        "noxMissing": true,
+        "applyBevRelief": true
+      },
+      "expected": {
+        "noxMissingActive": true,
+        "noxCapped": true,
+        "noxLevyCents": "485000"
+      },
+      "derivation": [
+        "Missing NOx documentation on V5C/CoC for diesel -> flat Revenue maximum charge €4,850.00 (485,000 cents)"
+      ]
+    },
+    {
+      "id": "IE-BEV-DISABLED-RELIEF-NO-DISCOUNT",
+      "kind": "normal",
+      "origin": "independent-hand-calculation",
+      "ruleVersion": "ie-vrt-2025-2026",
+      "sourceRefs": [
+        "Revenue-IE-EV-Relief-S2"
+      ],
+      "input": {
+        "origin": "gb",
+        "fuel": "bev",
+        "currency": "GBP",
+        "omsp": "32000",
+        "price": "19800",
+        "shipping": "450",
+        "eurPerGbp": "1.20",
+        "co2": "0",
+        "nox": "0",
+        "isNewVehicle": false,
+        "preferentialOrigin": true,
+        "noxMissing": false,
+        "applyBevRelief": false
+      },
+      "expected": {
+        "customsDutyCents": "0",
+        "customsValueEurCents": "2421000",
+        "importVatCents": "556830",
+        "co2VrtBeforeReliefCents": "224000",
+        "bevReliefCents": "0",
+        "co2VrtPayableCents": "224000",
+        "totalVrtCents": "224000",
+        "totalTaxesCents": "780830"
+      },
+      "derivation": [
+        "£19,800 * 1.20 = €23,760 + €450 = €24,210; TCA origin proof -> 0% duty; 23% VAT = €5,568.30",
+        "BEV relief disabled -> 7% of €32,000 = €2,240.00 payable; total taxes = €7,808.30"
+      ]
+    }
+  ],
+  "r230Probes": {
+    "amount": {
+      "basis": "IE-VRT-AMOUNT-001: EUR/GBP 2-decimal non-negative amounts up to 1,000,000.00 rejecting negatives and malformed separators",
+      "digits": 2,
+      "decimal": ".",
+      "allowGrouping": true,
+      "signed": false,
+      "empty": null,
+      "zero": 0,
+      "max": "100000000",
+      "grouped": [
+        "15,500.50",
+        1550050
+      ],
+      "extra": [
+        [
+          "-100",
+          null
+        ],
+        [
+          "−100",
+          null
+        ],
+        [
+          "1,00",
+          null
+        ],
+        [
+          "1e5",
+          null
+        ],
+        [
+          "1000000.00",
+          100000000
+        ],
+        [
+          "1000000.01",
+          null
+        ]
+      ]
+    },
+    "fields": {
+      "priceField": {
+        "basis": "IE-VRT-IMPORT-P1-001: Negative, empty, malformed or out-of-range purchase price retracts totalTaxesCents and recovers cleanly",
+        "field": "price",
+        "outputId": "totalTaxesCents",
+        "valid": [
+          "15500",
+          1194965
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-100",
+            null
+          ],
+          [
+            "−100",
+            null
+          ],
+          [
+            "12.34.56",
+            null
+          ],
+          [
+            "1,00",
+            null
+          ],
+          [
+            "100.999",
+            null
+          ],
+          [
+            "1000000.01",
+            null
+          ],
+          [
+            "0",
+            538385
+          ],
+          [
+            "15500",
+            1194965
+          ]
+        ]
+      },
+      "omspField": {
+        "basis": "IE-VRT-FIELD-OMSP-001: Negative, empty, malformed or out-of-range OMSP retracts co2VrtBeforeReliefCents and recovers cleanly",
+        "field": "omsp",
+        "outputId": "co2VrtBeforeReliefCents",
+        "valid": [
+          "24000",
+          480000
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-24000",
+            null
+          ],
+          [
+            "24,00",
+            null
+          ],
+          [
+            "24000.555",
+            null
+          ],
+          [
+            "1000000.01",
+            null
+          ],
+          [
+            "0",
+            0
+          ],
+          [
+            "24000",
+            480000
+          ]
+        ]
+      },
+      "fxField": {
+        "basis": "IE-VRT-FIELD-FX-001: Customs FX rate strictly constrained to [0.500, 3.000] with up to 3 decimal digits",
+        "field": "eurPerGbp",
+        "outputId": "priceEurCents",
+        "valid": [
+          "1.20",
+          1860000
+        ],
+        "cases": [
+          [
+            "",
+            null
+          ],
+          [
+            "-1.20",
+            null
+          ],
+          [
+            "0.499",
+            null
+          ],
+          [
+            "3.001",
+            null
+          ],
+          [
+            "1.2345",
+            null
+          ],
+          [
+            "1.185",
+            1836750
+          ],
+          [
+            "1.20",
+            1860000
+          ]
+        ]
+      }
+    },
+    "boundaries": {
+      "co2Band1To2": {
+        "basis": "IE-VRT-CO2-50-51: CO2 50 g/km stays in Band 1 (7%) and 51 g/km moves to Band 2 (9%)",
+        "field": "co2",
+        "outputId": "co2RateBps",
+        "before": [
+          "49",
+          "700"
+        ],
+        "at": [
+          "50",
+          "700"
+        ],
+        "after": [
+          "51",
+          "900"
+        ]
+      },
+      "co2Band19To20": {
+        "basis": "IE-VRT-CO2-190-191: CO2 190 g/km stays in Band 19 (35%) and 191 g/km moves to Band 20 (41%)",
+        "field": "co2",
+        "outputId": "co2RateBps",
+        "before": [
+          "189",
+          "3500"
+        ],
+        "at": [
+          "190",
+          "3500"
+        ],
+        "after": [
+          "191",
+          "4100"
+        ]
+      },
+      "noxTier1To2": {
+        "basis": "IE-VRT-NOX-40-41: NOx shifts from EUR 5/mg to EUR 15/mg above 40 mg/km",
+        "field": "nox",
+        "outputId": "noxLevyCents",
+        "before": [
+          "39",
+          19500
+        ],
+        "at": [
+          "40",
+          20000
+        ],
+        "after": [
+          "41",
+          21500
+        ]
+      },
+      "noxTier2To3": {
+        "basis": "IE-VRT-NOX-80-81: NOx shifts from EUR 15/mg to EUR 25/mg above 80 mg/km",
+        "field": "nox",
+        "outputId": "noxLevyCents",
+        "before": [
+          "79",
+          78500
+        ],
+        "at": [
+          "80",
+          80000
+        ],
+        "after": [
+          "81",
+          82500
+        ]
+      },
+      "petrolNoxCap": {
+        "basis": "IE-VRT-NOX-PETROL-CAP-600: Petrol NOx hits EUR 600 cap at 67 mg/km",
+        "field": "nox",
+        "outputId": "noxLevyCents",
+        "before": [
+          {
+            "fuel": "petrol",
+            "nox": "66"
+          },
+          59000
+        ],
+        "at": [
+          {
+            "fuel": "petrol",
+            "nox": "67"
+          },
+          60000
+        ],
+        "after": [
+          {
+            "fuel": "petrol",
+            "nox": "68"
+          },
+          60000
+        ]
+      },
+      "bevTaperStart": {
+        "basis": "IE-VRT-BEV-TAPER-40K: BEV relief stays EUR 5,000 up to OMSP EUR 40,000 and tapers above EUR 40,000",
+        "field": "omsp",
+        "outputId": "bevMaxReliefAllowed",
+        "before": [
+          {
+            "fuel": "bev",
+            "co2": "0",
+            "nox": "0",
+            "omsp": "39999"
+          },
+          500000
+        ],
+        "at": [
+          {
+            "fuel": "bev",
+            "co2": "0",
+            "nox": "0",
+            "omsp": "40000"
+          },
+          500000
+        ],
+        "after": [
+          {
+            "fuel": "bev",
+            "co2": "0",
+            "nox": "0",
+            "omsp": "40001"
+          },
+          499950
+        ]
+      },
+      "bevTaperEnd": {
+        "basis": "IE-VRT-BEV-TAPER-50K: BEV relief tapers to EUR 0 at OMSP EUR 50,000",
+        "field": "omsp",
+        "outputId": "bevMaxReliefAllowed",
+        "before": [
+          {
+            "fuel": "bev",
+            "co2": "0",
+            "nox": "0",
+            "omsp": "49999"
+          },
+          50
+        ],
+        "at": [
+          {
+            "fuel": "bev",
+            "co2": "0",
+            "nox": "0",
+            "omsp": "50000"
+          },
+          0
+        ],
+        "after": [
+          {
+            "fuel": "bev",
+            "co2": "0",
+            "nox": "0",
+            "omsp": "50001"
+          },
+          0
+        ]
+      }
+    }
+  }
+}

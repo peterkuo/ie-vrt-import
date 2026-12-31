@@ -35,9 +35,7 @@
 * { box-sizing: border-box; }
 .tabular { font-variant-numeric: tabular-nums; }
 
-@media screen {
-  [hidden] { display: none !important; }
-}
+[hidden] { display: none !important; }
 
 body {
   margin: 0;
@@ -440,10 +438,15 @@ button:disabled { opacity: 0.48; cursor: not-allowed; }
 
 .fx-row {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
-  gap: 10px;
+  gap: 6px 10px;
   font-size: 0.84rem;
+}
+
+.fx-row .field-error {
+  flex: 1 0 100%;
 }
 
 .fx-input-wrap {
@@ -729,6 +732,17 @@ button:disabled { opacity: 0.48; cursor: not-allowed; }
   color: var(--ink-soft);
 }
 
+.field-error {
+  display: block;
+  font-size: 0.78rem;
+  font-weight: 600;
+  color: var(--warn-ink);
+  background: var(--warn-bg);
+  border: 1px solid var(--warn-border);
+  border-radius: 6px;
+  padding: 4px 8px;
+}
+
 dialog {
   width: min(100vw - 24px, 34rem);
   max-height: min(86dvh, 44rem);
@@ -855,6 +869,7 @@ dialog footer p { margin: 0; }
 
 @media print {
   @page { size: A4; margin: 14mm; }
+  [hidden] { display: none !important; }
   body { background: #ffffff; padding: 0; display: block; }
   main { width: 100%; display: block; }
   .topbar, .tabs, .preset-bar, .mobile-summary, .action-bar, #help, dialog, #toast { display: none !important; }

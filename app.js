@@ -65,6 +65,45 @@
     }
   };
 
+  const FIELD_ERROR_META = {
+    omsp: {
+      inputId: 'omspInput',
+      hintId: 'omspFormatHint',
+      msg: '⚠ Enter a valid non-negative OMSP (e.g. 24000 or 24,000.00).'
+    },
+    price: {
+      inputId: 'priceInput',
+      hintId: 'amountFormatHint',
+      msg: '⚠ Enter a valid non-negative amount (e.g. 1234.56).'
+    },
+    shipping: {
+      inputId: 'shippingInput',
+      hintId: 'shippingFormatHint',
+      msg: '⚠ Enter a valid non-negative shipping amount (e.g. 450.00).'
+    },
+    eurPerGbp: {
+      inputId: 'fxRateInput',
+      hintId: 'fxRateFormatHint',
+      msg: '⚠ Enter FX rate 0.500–3.000 (e.g. 1.20).',
+      inDetails: true
+    },
+    co2: {
+      inputId: 'co2Input',
+      hintId: 'co2FormatHint',
+      msg: '⚠ Enter whole CO₂ emissions 0–1000 g/km.'
+    },
+    nox: {
+      inputId: 'noxInput',
+      hintId: 'noxFormatHint',
+      msg: '⚠ Enter whole NOx emissions 0–2000 mg/km.'
+    },
+    arrivalDate: {
+      inputId: 'arrivalDateInput',
+      hintId: 'arrivalDateFormatHint',
+      msg: '⚠ Enter a valid date (YYYY-MM-DD) or leave blank.'
+    }
+  };
+
   function defaultState() {
     return {
       ...PRESETS.gbDiesel,
@@ -93,10 +132,21 @@
     return `${(bps / 100).toFixed(2)}%`;
   }
 
-  function parseFxMilli(raw) {
-    const num = Number(String(raw || '').replace(/[^0-9.]/g, ''));
-    if (!Number.isFinite(num) || num <= 0) return 1200;
-    return Math.max(500, Math.min(3000, Math.round(num * 1000)));
+  function sanitizeStoredState(parsed) {
+    const base = defaultState();
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) return base;
+    const out = { ...base };
+    if (['gb', 'ni', 'eu'].includes(parsed.origin)) out.origin = parsed.origin;
+    if (['petrol', 'diesel', 'bev'].includes(parsed.fuel)) out.fuel = parsed.fuel;
+    if (parsed.currency === 'GBP' || parsed.currency === 'EUR') out.currency = parsed.currency;
+    for (const k of ['omsp', 'price', 'co2', 'nox', 'shipping', 'fxRate', 'arrivalDate', 'activePreset']) {
+      if (typeof parsed[k] === 'string') out[k] = parsed[k];
+    }
+    for (const k of ['isNewVehicle', 'preferentialOrigin', 'noxMissing', 'applyBevRelief']) {
+      if (typeof parsed[k] === 'boolean') out[k] = parsed[k];
+    }
+    out.activeTab = parsed.activeTab === 'result' ? 'result' : 'inputs';
+    return out;
   }
 
   function showToast(message, undoHandler) {
@@ -139,16 +189,19 @@
     if (['gb', 'ni', 'eu'].includes(o)) next.origin = o;
     const f = params.get('fuel');
     if (['petrol', 'diesel', 'bev'].includes(f)) next.fuel = f;
-    if (params.get('omsp')) next.omsp = params.get('omsp');
-    if (params.get('price')) next.price = params.get('price');
+    if (params.get('omsp') !== null) next.omsp = params.get('omsp');
+    if (params.get('price') !== null) next.price = params.get('price');
     const c = params.get('curr');
     if (c === 'GBP' || c === 'EUR') next.currency = c;
     if (params.get('co2') !== null) next.co2 = params.get('co2');
     if (params.get('nox') !== null) next.nox = params.get('nox');
     if (params.get('ship') !== null) next.shipping = params.get('ship');
-    if (params.get('fx')) next.fxRate = params.get('fx');
-    if (params.get('arr') && calc.parseIsoDateUtc(params.get('arr')) !== null) {
-      next.arrivalDate = params.get('arr');
+    if (params.get('fx') !== null) next.fxRate = params.get('fx');
+    if (params.get('arr') !== null) {
+      const arr = params.get('arr');
+      if (arr === '' || calc.parseIsoDateUtc(arr) !== null) {
+        next.arrivalDate = arr;
+      }
     }
     next.isNewVehicle = params.get('new') === '1';
     next.preferentialOrigin = params.get('tca') === '1';
@@ -194,8 +247,11 @@
       const raw = localStorage.getItem(STORAGE_KEY);
       if (!raw) return;
       const parsed = JSON.parse(raw);
-      if (parsed && typeof parsed === 'object') {
-        state = { ...defaultState(), ...parsed };
+      if (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) {
+        state = sanitizeStoredState(parsed);
+      } else {
+        const errBanner = el('errorBanner');
+        if (errBanner) errBanner.hidden = false;
       }
     } catch {
       const errBanner = el('errorBanner');
@@ -252,25 +308,6 @@
     el('panelResult').classList.toggle('is-active', !isInputs);
   }
 
-  function computeCurrentResult() {
-    return calc.calculateImportTaxes({
-      origin: state.origin,
-      fuel: state.fuel,
-      omspCents: calc.parseCurrencyToCents(state.omsp),
-      priceInputCents: calc.parseCurrencyToCents(state.price),
-      currency: state.currency,
-      eurPerGbpMilli: parseFxMilli(state.fxRate),
-      shippingEurCents: calc.parseCurrencyToCents(state.shipping),
-      co2: state.co2,
-      nox: state.nox,
-      arrivalDate: state.arrivalDate,
-      isNewVehicle: state.isNewVehicle,
-      preferentialOrigin: state.preferentialOrigin,
-      noxMissing: state.noxMissing,
-      applyBevRelief: state.applyBevRelief
-    });
-  }
-
   function buildRow(label, basis, amountText, rowClass = '') {
     const tr = document.createElement('tr');
     if (rowClass) tr.className = rowClass;
@@ -285,38 +322,55 @@
     return tr;
   }
 
-  // Validate the complete amount before parsing, saving or sharing it.
-  function validPrice() {
-    const input = document.getElementById('priceInput');
-    const raw = input.value.trim();
-    const valid = /^(?:\d+|\d{1,3}(?:,\d{3})+)(?:\.\d{1,2})?$/.test(raw);
-    if (input.getAttribute('aria-invalid') === String(!valid)) return valid;
-    input.setAttribute('aria-invalid', String(!valid));
-    input.style.outline = valid ? '' : '2px solid currentColor';
-    let hint = document.getElementById('amountFormatHint');
-    if (!hint) {
-      hint = document.createElement('small');
-      hint.id = 'amountFormatHint';
-      hint.setAttribute('role', 'alert');
-      hint.textContent = '⚠ 1234.56';
-      input.parentElement.after(hint);
-      input.setAttribute('aria-errormessage', hint.id);
+  function applyFieldValidationUI(errorField) {
+    for (const [key, meta] of Object.entries(FIELD_ERROR_META)) {
+      const input = el(meta.inputId);
+      const hint = el(meta.hintId);
+      const isBad = key === errorField;
+      if (input) {
+        input.setAttribute('aria-invalid', String(isBad));
+        input.style.outline = isBad ? '2px solid currentColor' : '';
+      }
+      if (isBad && input) {
+        if (meta.inDetails && el('reliefsDetails')) el('reliefsDetails').open = true;
+        let activeHint = hint;
+        if (!activeHint) {
+          activeHint = document.createElement('small');
+          activeHint.id = meta.hintId;
+          activeHint.className = 'field-error';
+          activeHint.setAttribute('role', 'alert');
+          input.parentElement.after(activeHint);
+          input.setAttribute('aria-errormessage', meta.hintId);
+        }
+        activeHint.textContent = meta.msg;
+        activeHint.hidden = false;
+      } else if (hint) {
+        hint.hidden = true;
+      }
     }
-    hint.hidden = valid;
+
+    const valid = errorField === null;
     for (const node of document.querySelectorAll('#panelResult, #mobileSummaryBar')) {
       if (valid) node.style.removeProperty('display');
       else node.style.setProperty('display', 'none', 'important');
     }
-    for (const button of document.querySelectorAll('#shareBtn, #copyBtn, #printBtn, #tabResult, #viewBreakdownBtn')) button.disabled = !valid;
-    return valid;
+    for (const button of document.querySelectorAll('#shareBtn, #copyBtn, #printBtn, #tabResult, #viewBreakdownBtn')) {
+      button.disabled = !valid;
+    }
   }
 
   function render() {
-    if (!validPrice()) return;
-    const res = computeCurrentResult();
     const isOverdue = calc.isLawReviewOverdue(new Date(), calc.LAW_META.reviewDue);
     const reviewBanner = el('lawReviewBanner');
     if (reviewBanner) reviewBanner.hidden = !isOverdue;
+
+    const evaluated = calc.evaluateImportForm(state);
+    if (!evaluated.ok) {
+      applyFieldValidationUI(evaluated.errorField || 'price');
+      return;
+    }
+    applyFieldValidationUI(null);
+    const res = evaluated.result;
 
     el('totalTaxes').textContent = formatEur(res.totalTaxesCents);
     el('totalLanded').textContent = formatEur(res.totalLandedCents);
@@ -383,7 +437,7 @@
     rows.push(buildRow('Total VRT', 'CO₂ VRT + NOx Levy (NCTS)', formatEur(res.totalVrtCents), 'is-total'));
 
     const priceBasis = state.currency === 'GBP'
-      ? `£${(res.priceInputCents / 100).toLocaleString('en-GB', { maximumFractionDigits: 2 })} @ ${(res.eurPerGbpMilli / 1000).toFixed(2)} + ${formatEur(res.shippingEurCents)} ship`
+      ? `£${(res.priceInputCents / 100).toLocaleString('en-GB', { maximumFractionDigits: 2 })} @ ${(res.eurPerGbpMilli / 1000).toFixed(3).replace(/0$/, '')} + ${formatEur(res.shippingEurCents)} ship`
       : `${formatEur(res.priceEurCents)} + ${formatEur(res.shippingEurCents)} ship`;
     const valueLabel = res.origin === 'gb' ? 'Customs Value' : 'Vehicle + Shipping';
     rows.push(buildRow(valueLabel, priceBasis, formatEur(res.customsValueEurCents)));
@@ -408,7 +462,9 @@
   }
 
   function buildSummaryText() {
-    const res = computeCurrentResult();
+    const evaluated = calc.evaluateImportForm(state);
+    if (!evaluated.ok) return '';
+    const res = evaluated.result;
     const originName = res.origin === 'gb' ? 'Great Britain' : res.origin === 'ni' ? 'Northern Ireland' : 'EU';
     const lines = [
       `IE Car Import VRT & NOx (${calc.LAW_META.taxYear})`,
@@ -422,6 +478,7 @@
   }
 
   async function copyText(text, okMsg) {
+    if (!text) return false;
     if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
       try {
         await navigator.clipboard.writeText(text);
@@ -456,14 +513,14 @@
       activePreset: key
     };
     syncControlsFromState();
-    saveState();
+    if (calc.evaluateImportForm(state).ok) saveState();
     render();
     showToast(messages.en.presetLoaded, () => {
       if (!previousSnapshot) return;
       state = previousSnapshot;
       previousSnapshot = null;
       syncControlsFromState();
-      saveState();
+      if (calc.evaluateImportForm(state).ok) saveState();
       render();
       showToast(messages.en.undone);
     });
@@ -476,7 +533,7 @@
       state.origin = btn.dataset.origin;
       state.activePreset = '';
       syncControlsFromState();
-      saveState();
+      if (calc.evaluateImportForm(state).ok) saveState();
       render();
     });
 
@@ -486,7 +543,7 @@
       state.fuel = btn.dataset.fuel;
       state.activePreset = '';
       syncControlsFromState();
-      saveState();
+      if (calc.evaluateImportForm(state).ok) saveState();
       render();
     });
 
@@ -499,7 +556,7 @@
       state.currency = state.currency === 'GBP' ? 'EUR' : 'GBP';
       state.activePreset = '';
       syncControlsFromState();
-      saveState();
+      if (calc.evaluateImportForm(state).ok) saveState();
       render();
     };
 
@@ -508,7 +565,6 @@
       state.activePreset = '';
       el('priceInput').value = '';
       el('priceInput').focus();
-      saveState();
       render();
     };
 
@@ -516,10 +572,9 @@
       const node = el(id);
       if (!node) return;
       node.oninput = () => {
-        if (field === 'price' && !validPrice()) return;
         state[field] = node.value;
         state.activePreset = '';
-        saveState();
+        if (calc.evaluateImportForm(state).ok) saveState();
         render();
       };
     };
@@ -539,7 +594,7 @@
         state[field] = node.checked;
         state.activePreset = '';
         syncControlsFromState();
-        saveState();
+        if (calc.evaluateImportForm(state).ok) saveState();
         render();
       };
     };
@@ -549,13 +604,22 @@
     bindCheck('noxMissing', 'noxMissing');
     bindCheck('applyBevRelief', 'applyBevRelief');
 
-    el('tabInputs').onclick = () => { setMobileTab('inputs'); saveState(); };
-    el('tabResult').onclick = () => { setMobileTab('result'); saveState(); };
-    el('viewBreakdownBtn').onclick = () => { setMobileTab('result'); saveState(); };
+    el('tabInputs').onclick = () => { setMobileTab('inputs'); if (calc.evaluateImportForm(state).ok) saveState(); };
+    el('tabResult').onclick = () => {
+      if (!calc.evaluateImportForm(state).ok) return;
+      setMobileTab('result');
+      saveState();
+    };
+    el('viewBreakdownBtn').onclick = () => {
+      if (!calc.evaluateImportForm(state).ok) return;
+      setMobileTab('result');
+      saveState();
+    };
 
     el('shareBtn').onclick = async () => {
-      const url = buildShareUrl();
       const summary = buildSummaryText();
+      if (!summary) return;
+      const url = buildShareUrl();
       if (typeof navigator.share === 'function') {
         try {
           await navigator.share({ title: document.title, text: summary, url });
@@ -567,8 +631,15 @@
       await copyText(`${summary}\n${url}`, messages.en.shareCopied);
     };
 
-    el('copyBtn').onclick = () => copyText(`${buildSummaryText()}\n${buildShareUrl()}`, messages.en.copiedSummary);
-    el('printBtn').onclick = () => window.print();
+    el('copyBtn').onclick = () => {
+      const summary = buildSummaryText();
+      if (!summary) return;
+      copyText(`${summary}\n${buildShareUrl()}`, messages.en.copiedSummary);
+    };
+    el('printBtn').onclick = () => {
+      if (!calc.evaluateImportForm(state).ok) return;
+      window.print();
+    };
 
     el('resetBtn').onclick = () => {
       previousSnapshot = { ...state };
@@ -581,7 +652,7 @@
         state = previousSnapshot;
         previousSnapshot = null;
         syncControlsFromState();
-        saveState();
+        if (calc.evaluateImportForm(state).ok) saveState();
         render();
         showToast(messages.en.undone);
       });

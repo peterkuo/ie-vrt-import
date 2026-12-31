@@ -1,0 +1,79 @@
+{
+  "version": "1.0.0",
+  "sourceVersion": "calculator-kit-1.1.0",
+  "shared": [
+    "calc-kit.js",
+    "tools/calculator-kit/calc-kit.css",
+    "tools/calculator-kit/runtime/json-schema-check.mjs",
+    "tools/calculator-kit/runtime/numeric.mjs",
+    "tools/calculator-kit/runtime/calendar.mjs",
+    "tools/calculator-kit/runtime/guardrails.mjs",
+    "tools/calculator-kit/runtime/primitives.mjs",
+    "tools/calculator-kit/runtime/validate.mjs",
+    "tools/calculator-kit/runtime/engine.mjs",
+    "tools/calculator-kit/runtime/runtime-ui.mjs"
+  ],
+  "artifacts": [
+    "calc-descriptor.js",
+    "tools/calculator-kit/descriptor.json",
+    "tools/calculator-kit/calculator-kit.lock.json",
+    "tools/oracles/index.json"
+  ],
+  "checks": {
+    "amountInput": {
+      "kind": "amount",
+      "basis": "IE-VRT-AMOUNT-001: EUR/GBP 2-decimal non-negative amounts up to 1,000,000.00 rejecting negatives and malformed separators",
+      "regional": true
+    },
+    "priceField": {
+      "kind": "field",
+      "basis": "IE-VRT-IMPORT-P1-001: Negative, empty, malformed or out-of-range purchase price retracts totalTaxesCents and recovers cleanly",
+      "regional": true
+    },
+    "omspField": {
+      "kind": "field",
+      "basis": "IE-VRT-FIELD-OMSP-001: Negative, empty, malformed or out-of-range OMSP retracts co2VrtBeforeReliefCents and recovers cleanly",
+      "regional": true
+    },
+    "fxField": {
+      "kind": "field",
+      "basis": "IE-VRT-FIELD-FX-001: Customs FX rate strictly constrained to [0.500, 3.000] with up to 3 decimal digits",
+      "regional": true
+    },
+    "co2Band1To2": {
+      "kind": "boundary",
+      "basis": "IE-VRT-CO2-50-51: CO2 50 g/km stays in Band 1 (7%) and 51 g/km moves to Band 2 (9%)",
+      "regional": true
+    },
+    "co2Band19To20": {
+      "kind": "boundary",
+      "basis": "IE-VRT-CO2-190-191: CO2 190 g/km stays in Band 19 (35%) and 191 g/km moves to Band 20 (41%)",
+      "regional": true
+    },
+    "noxTier1To2": {
+      "kind": "boundary",
+      "basis": "IE-VRT-NOX-40-41: NOx shifts from EUR 5/mg to EUR 15/mg above 40 mg/km",
+      "regional": true
+    },
+    "noxTier2To3": {
+      "kind": "boundary",
+      "basis": "IE-VRT-NOX-80-81: NOx shifts from EUR 15/mg to EUR 25/mg above 80 mg/km",
+      "regional": true
+    },
+    "petrolNoxCap": {
+      "kind": "boundary",
+      "basis": "IE-VRT-NOX-PETROL-CAP-600: Petrol NOx hits EUR 600 cap at 67 mg/km",
+      "regional": true
+    },
+    "bevTaperStart": {
+      "kind": "boundary",
+      "basis": "IE-VRT-BEV-TAPER-40K: BEV relief stays EUR 5,000 up to OMSP EUR 40,000 and tapers above EUR 40,000",
+      "regional": true
+    },
+    "bevTaperEnd": {
+      "kind": "boundary",
+      "basis": "IE-VRT-BEV-TAPER-50K: BEV relief tapers to EUR 0 at OMSP EUR 50,000",
+      "regional": true
+    }
+  }
+}

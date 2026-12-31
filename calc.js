@@ -1,63 +1,62 @@
 'use strict';
 
+// Compatibility adapter over the self-contained calculator-kit deterministic BigInt engine.
+// Single source of truth: calc-kit.js + calc-descriptor.js (compiled from tools/calculator-kit/descriptor.json).
 (function (root) {
-  const LAW_META = {
-    region: 'IE',
-    taxYear: '2025-2026',
-    effectiveFrom: '2025-01-01',
-    reviewDue: '2027-01-01',
-    authority: 'Irish Revenue Commissioners',
-    officialUrl: 'https://www.revenue.ie/en/vrt/index.aspx'
-  };
+  const isCjs = typeof module !== 'undefined' && module.exports;
+  const kit = isCjs ? require('./calc-kit.js') : root.CalculatorKit;
+  const descriptor = isCjs ? require('./calc-descriptor.js') : root.CalculatorDescriptor;
 
-  // Category A passenger car CO2 bands (WLTP g/km): [band, minExclusiveOrZero, maxInclusive, rateBps, minVrtCents]
-  const CO2_BANDS = [
-    { band: 1, label: '0–50 g/km', min: 0, max: 50, rateBps: 700, minCents: 14000 },
-    { band: 2, label: '51–80 g/km', min: 50, max: 80, rateBps: 900, minCents: 18000 },
-    { band: 3, label: '81–85 g/km', min: 80, max: 85, rateBps: 975, minCents: 19500 },
-    { band: 4, label: '86–90 g/km', min: 85, max: 90, rateBps: 1050, minCents: 21000 },
-    { band: 5, label: '91–95 g/km', min: 90, max: 95, rateBps: 1125, minCents: 22500 },
-    { band: 6, label: '96–100 g/km', min: 95, max: 100, rateBps: 1200, minCents: 24000 },
-    { band: 7, label: '101–105 g/km', min: 100, max: 105, rateBps: 1275, minCents: 25500 },
-    { band: 8, label: '106–110 g/km', min: 105, max: 110, rateBps: 1350, minCents: 27000 },
-    { band: 9, label: '111–115 g/km', min: 110, max: 115, rateBps: 1525, minCents: 30500 },
-    { band: 10, label: '116–120 g/km', min: 115, max: 120, rateBps: 1600, minCents: 32000 },
-    { band: 11, label: '121–125 g/km', min: 120, max: 125, rateBps: 1675, minCents: 33500 },
-    { band: 12, label: '126–130 g/km', min: 125, max: 130, rateBps: 1750, minCents: 35000 },
-    { band: 13, label: '131–135 g/km', min: 130, max: 135, rateBps: 1925, minCents: 38500 },
-    { band: 14, label: '136–140 g/km', min: 135, max: 140, rateBps: 2000, minCents: 40000 },
-    { band: 15, label: '141–145 g/km', min: 140, max: 145, rateBps: 2150, minCents: 43000 },
-    { band: 16, label: '146–150 g/km', min: 145, max: 150, rateBps: 2500, minCents: 50000 },
-    { band: 17, label: '151–155 g/km', min: 150, max: 155, rateBps: 2750, minCents: 55000 },
-    { band: 18, label: '156–170 g/km', min: 155, max: 170, rateBps: 3000, minCents: 60000 },
-    { band: 19, label: '171–190 g/km', min: 170, max: 190, rateBps: 3500, minCents: 70000 },
-    { band: 20, label: '> 190 g/km', min: 190, max: Infinity, rateBps: 4100, minCents: 82000 }
-  ];
+  if (!kit || !descriptor) {
+    throw new Error('ie-vrt-import requires calc-kit.js and calc-descriptor.js before calc.js');
+  }
+
+  const engine = kit.createCalculatorEngine(descriptor);
+  const params = descriptor.params.ie2026;
+
+  const LAW_META = Object.freeze({
+    region: descriptor.LAW_META.region,
+    taxYear: descriptor.LAW_META.taxYear,
+    effectiveFrom: descriptor.LAW_META.effectiveFrom,
+    reviewDue: descriptor.LAW_META.reviewDue,
+    authority: descriptor.LAW_META.authority,
+    officialUrl: descriptor.LAW_META.officialUrl,
+    timeZone: descriptor.LAW_META.timeZone,
+    sources: descriptor.LAW_META.sources
+  });
+
+  const CO2_BANDS = params.co2Bands.map((b, idx) => ({
+    band: Number(b.band),
+    label: b.label,
+    min: idx === 0 ? 0 : Number(b.min) - 1,
+    max: b.max === null ? Infinity : Number(b.max),
+    rateBps: Number(b.rateBps),
+    minCents: Number(b.minCents)
+  }));
 
   const NOX_CAPS_CENTS = {
-    petrol: 60000,
-    diesel: 485000,
-    bev: 0
+    petrol: Number(params.noxCaps.petrol.capCents),
+    diesel: Number(params.noxCaps.diesel.capCents),
+    bev: Number(params.noxCaps.bev.capCents)
   };
 
-  const BEV_MAX_RELIEF_CENTS = 500000;
-  const BEV_FULL_RELIEF_OMSP_CENTS = 4000000;
-  const BEV_TAPER_END_OMSP_CENTS = 5000000;
-  const CUSTOMS_DUTY_BPS = 1000; // 10%
-  const IMPORT_VAT_BPS = 2300; // 23%
+  const BEV_MAX_RELIEF_CENTS = Number(params.bevMaxReliefCents);
+  const BEV_FULL_RELIEF_OMSP_CENTS = Number(params.bevFullReliefOmspCents);
+  const BEV_TAPER_END_OMSP_CENTS = Number(params.bevTaperEndOmspCents);
+  const CUSTOMS_DUTY_BPS = Number(params.customsDutyBps);
+  const IMPORT_VAT_BPS = Number(params.importVatBps);
+
+  const MAX_AMOUNT_CENTS = 100000000n;
+  const DAY_MS = 86400000;
+
+  function toNum(v) {
+    return typeof v === 'bigint' ? kit.toSafeIntegerOrThrow(v) : Number(v);
+  }
 
   function parseIsoDateUtc(iso) {
-    const match = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || '').trim());
-    if (!match) return null;
-    const year = Number(match[1]);
-    const month = Number(match[2]);
-    const day = Number(match[3]);
-    const ms = Date.UTC(year, month - 1, day);
-    const check = new Date(ms);
-    if (check.getUTCFullYear() !== year || check.getUTCMonth() !== month - 1 || check.getUTCDate() !== day) {
-      return null;
-    }
-    return ms;
+    const parsed = kit.parseStrictIsoDate(String(iso || '').trim());
+    if (parsed.status !== 'ok') return null;
+    return parsed.value.dayIndex * DAY_MS;
   }
 
   function formatUtcIso(ms) {
@@ -82,7 +81,6 @@
   function computeRegistrationDeadline(arrivalIso) {
     const baseMs = parseIsoDateUtc(arrivalIso);
     if (baseMs === null) return null;
-    const DAY_MS = 86400000;
     return {
       arrivalIso: formatUtcIso(baseMs),
       bookByIso: formatUtcIso(baseMs + 7 * DAY_MS),
@@ -96,247 +94,277 @@
     return Math.min(Math.round(num), maxCents);
   }
 
+  function centsToMajorString(cents) {
+    return kit.formatMinorToDecimalString(BigInt(clampCents(cents)), 2, '.');
+  }
+
+  function milliToRateString(milli) {
+    const clamped = Math.max(500, Math.min(3000, Math.round(Number(milli) || 1200)));
+    return kit.formatMinorToDecimalString(BigInt(clamped), 3, '.');
+  }
+
+  function parseStrictAmountCents(raw) {
+    const res = kit.parseStrictInputNumber(String(raw ?? ''), {
+      digits: 2,
+      decimal: '.',
+      group: ',',
+      allowGrouping: true,
+      signed: false,
+      min: 0n,
+      max: MAX_AMOUNT_CENTS
+    });
+    if (res.status !== 'ok') {
+      return { ok: false, cents: null, status: res.status, reason: res.reason };
+    }
+    return { ok: true, cents: kit.toSafeIntegerOrThrow(res.value), status: 'ok', reason: null };
+  }
+
+  // Never strips minus signs or malformed separators into a positive number (IE-VRT-IMPORT-P1-001).
   function parseCurrencyToCents(raw) {
-    const cleaned = String(raw ?? '').replace(/[^0-9.]/g, '');
-    if (!cleaned) return 0;
-    const parts = cleaned.split('.');
-    const whole = parts[0] || '0';
-    const frac = (parts[1] || '').slice(0, 2).padEnd(2, '0');
-    const cents = Number(whole) * 100 + Number(frac);
-    return clampCents(cents);
+    const parsed = parseStrictAmountCents(raw);
+    return parsed.ok ? parsed.cents : 0;
+  }
+
+  function mapEngineOutput(origin, fuel, currency, arrivalDate, outputs, reviewNotice) {
+    const bandNum = Number(outputs.co2BandNum);
+    const bandBase = CO2_BANDS.find(b => b.band === bandNum) || CO2_BANDS[0];
+    const co2Band = { ...bandBase, co2: toNum(outputs.effectiveCo2) };
+    const noxMissingActive = Boolean(outputs.noxMissingActive);
+    const nox = {
+      fuel,
+      noxMgKm: fuel === 'bev' ? 0 : (noxMissingActive ? null : toNum(outputs.effectiveNox)),
+      tier1Cents: toNum(outputs.noxTier1Cents),
+      tier2Cents: toNum(outputs.noxTier2Cents),
+      tier3Cents: toNum(outputs.noxTier3Cents),
+      uncappedCents: toNum(outputs.noxTieredUncapped),
+      capCents: Number(outputs.noxCapCents),
+      capped: Boolean(outputs.noxCapped),
+      missingApplied: noxMissingActive,
+      levyCents: toNum(outputs.noxLevyCents)
+    };
+    const deadline = computeRegistrationDeadline(arrivalDate);
+
+    return {
+      origin,
+      omspCents: toNum(outputs.omspCents),
+      priceEurCents: toNum(outputs.priceEurCents),
+      shippingEurCents: toNum(outputs.shippingEurCents),
+      customsValueEurCents: toNum(outputs.customsValueEurCents),
+      customsDutyBps: toNum(outputs.customsDutyBps),
+      customsDutyCents: toNum(outputs.customsDutyCents),
+      vatBaseCents: toNum(outputs.vatBaseCents),
+      importVatBps: toNum(outputs.importVatBps),
+      importVatCents: toNum(outputs.importVatCents),
+      co2Band,
+      co2VrtPayableCents: toNum(outputs.co2VrtPayableCents),
+      noxLevyCents: nox.levyCents,
+      totalVrtCents: toNum(outputs.totalVrtCents),
+      totalTaxesCents: toNum(outputs.totalTaxesCents),
+      totalLandedCents: toNum(outputs.totalLandedCents),
+      fuel,
+      currency,
+      priceInputCents: toNum(outputs.priceInputCents),
+      eurPerGbpMilli: toNum(outputs.eurPerGbpMilli),
+      rawCo2VrtCents: toNum(outputs.rawCo2VrtCents),
+      minFloorApplied: Boolean(outputs.minFloorApplied),
+      co2VrtBeforeReliefCents: toNum(outputs.co2VrtBeforeReliefCents),
+      bevMaxReliefAllowed: toNum(outputs.bevMaxReliefAllowed),
+      bevReliefCents: toNum(outputs.bevReliefCents),
+      nox,
+      deadline,
+      niSavingsVsGbCents: toNum(outputs.niSavingsVsGbCents),
+      gbTotalTaxesCents: toNum(outputs.gbTotalTaxesCents),
+      niTotalTaxesCents: toNum(outputs.niTotalTaxesCents),
+      reviewNotice
+    };
+  }
+
+  function evaluateImportForm(rawForm = {}) {
+    const origin = ['gb', 'ni', 'eu'].includes(rawForm.origin) ? rawForm.origin : 'gb';
+    const fuel = Object.hasOwn(NOX_CAPS_CENTS, rawForm.fuel) ? rawForm.fuel : 'diesel';
+    const currency = rawForm.currency === 'EUR' ? 'EUR' : 'GBP';
+    const isNewVehicle = Boolean(rawForm.isNewVehicle);
+    const preferentialOrigin = origin === 'gb' && Boolean(rawForm.preferentialOrigin);
+    const noxMissing = fuel !== 'bev' && Boolean(rawForm.noxMissing);
+    const applyBevRelief = rawForm.applyBevRelief !== false;
+    const rawArrival = String(rawForm.arrivalDate ?? '').trim();
+
+    const engineInput = {
+      origin,
+      fuel,
+      currency,
+      omsp: String(rawForm.omsp ?? ''),
+      price: String(rawForm.price ?? ''),
+      shipping: String(rawForm.shipping ?? ''),
+      eurPerGbp: String(rawForm.fxRate ?? rawForm.eurPerGbp ?? ''),
+      co2: fuel === 'bev' ? '0' : String(rawForm.co2 ?? ''),
+      nox: (fuel === 'bev' || noxMissing) ? '0' : String(rawForm.nox ?? ''),
+      isNewVehicle,
+      preferentialOrigin,
+      noxMissing,
+      applyBevRelief
+    };
+
+    const res = engine.evaluate(engineInput);
+    if (!res.actionsAllowed) {
+      return {
+        ok: false,
+        status: res.status,
+        errorField: res.errorField,
+        reason: res.reason,
+        result: null
+      };
+    }
+
+    if (rawArrival !== '' && parseIsoDateUtc(rawArrival) === null) {
+      return {
+        ok: false,
+        status: 'invalid',
+        errorField: 'arrivalDate',
+        reason: 'invalid-date',
+        result: null
+      };
+    }
+
+    const mapped = mapEngineOutput(origin, fuel, currency, rawArrival, res.snapshot.outputs, res.reviewNotice);
+    mapped.isNewVehicle = isNewVehicle;
+    mapped.preferentialOrigin = preferentialOrigin;
+    return { ok: true, status: 'ok', errorField: null, reason: null, result: mapped };
   }
 
   function findCo2Band(co2Raw) {
     const co2 = Math.max(0, Math.min(1000, Math.round(Number(co2Raw) || 0)));
-    for (const band of CO2_BANDS) {
-      if (co2 <= band.max) return { ...band, co2 };
-    }
-    return { ...CO2_BANDS[CO2_BANDS.length - 1], co2 };
+    const res = engine.evaluate({
+      origin: 'ni',
+      fuel: 'petrol',
+      currency: 'EUR',
+      omsp: '10000',
+      price: '10000',
+      shipping: '0',
+      eurPerGbp: '1.20',
+      co2: String(co2),
+      nox: '0',
+      isNewVehicle: false,
+      preferentialOrigin: false,
+      noxMissing: false,
+      applyBevRelief: false
+    });
+    const bandNum = Number(res.snapshot.outputs.co2BandNum);
+    const bandBase = CO2_BANDS.find(b => b.band === bandNum) || CO2_BANDS[0];
+    return { ...bandBase, co2 };
   }
 
-  function calculateNoxLevy(fuel, noxMgKmRaw, noxMissing) {
-    const normalizedFuel = Object.hasOwn(NOX_CAPS_CENTS, fuel) ? fuel : 'petrol';
-    const capCents = NOX_CAPS_CENTS[normalizedFuel];
-    if (normalizedFuel === 'bev') {
-      return {
-        fuel: normalizedFuel,
-        noxMgKm: 0,
-        tier1Cents: 0,
-        tier2Cents: 0,
-        tier3Cents: 0,
-        uncappedCents: 0,
-        capCents: 0,
-        capped: false,
-        missingApplied: false,
-        levyCents: 0
-      };
-    }
-    if (noxMissing) {
-      return {
-        fuel: normalizedFuel,
-        noxMgKm: null,
-        tier1Cents: 0,
-        tier2Cents: 0,
-        tier3Cents: 0,
-        uncappedCents: capCents,
-        capCents,
-        capped: true,
-        missingApplied: true,
-        levyCents: capCents
-      };
-    }
-    const nox = Math.max(0, Math.min(2000, Math.round(Number(noxMgKmRaw) || 0)));
-    const t1 = Math.min(nox, 40);
-    const t2 = Math.max(0, Math.min(nox, 80) - 40);
-    const t3 = Math.max(0, nox - 80);
-    const tier1Cents = t1 * 500;
-    const tier2Cents = t2 * 1500;
-    const tier3Cents = t3 * 2500;
-    const uncappedCents = tier1Cents + tier2Cents + tier3Cents;
-    const levyCents = Math.min(uncappedCents, capCents);
+  function calculateNoxLevy(fuelRaw, noxMgKmRaw, noxMissingRaw) {
+    const fuel = Object.hasOwn(NOX_CAPS_CENTS, fuelRaw) ? fuelRaw : 'petrol';
+    const noxMissing = fuel !== 'bev' && Boolean(noxMissingRaw);
+    const noxVal = (fuel === 'bev' || noxMissing) ? 0 : Math.max(0, Math.min(2000, Math.round(Number(noxMgKmRaw) || 0)));
+    const res = engine.evaluate({
+      origin: 'ni',
+      fuel,
+      currency: 'EUR',
+      omsp: '10000',
+      price: '10000',
+      shipping: '0',
+      eurPerGbp: '1.20',
+      co2: '0',
+      nox: String(noxVal),
+      isNewVehicle: false,
+      preferentialOrigin: false,
+      noxMissing,
+      applyBevRelief: false
+    });
+    const o = res.snapshot.outputs;
     return {
-      fuel: normalizedFuel,
-      noxMgKm: nox,
-      tier1Cents,
-      tier2Cents,
-      tier3Cents,
-      uncappedCents,
-      capCents,
-      capped: uncappedCents > capCents,
-      missingApplied: false,
-      levyCents
+      fuel,
+      noxMgKm: fuel === 'bev' ? 0 : (noxMissing ? null : toNum(o.effectiveNox)),
+      tier1Cents: toNum(o.noxTier1Cents),
+      tier2Cents: toNum(o.noxTier2Cents),
+      tier3Cents: toNum(o.noxTier3Cents),
+      uncappedCents: toNum(o.noxTieredUncapped),
+      capCents: Number(o.noxCapCents),
+      capped: Boolean(o.noxCapped),
+      missingApplied: Boolean(o.noxMissingActive),
+      levyCents: toNum(o.noxLevyCents)
     };
   }
 
   function calculateBevRelief(omspCents, rawVrtCents, applyBevRelief) {
-    if (!applyBevRelief || omspCents <= 0 || omspCents >= BEV_TAPER_END_OMSP_CENTS) {
-      return 0;
-    }
-    let maxRelief = BEV_MAX_RELIEF_CENTS;
-    if (omspCents > BEV_FULL_RELIEF_OMSP_CENTS) {
-      const span = BEV_TAPER_END_OMSP_CENTS - BEV_FULL_RELIEF_OMSP_CENTS;
-      const remaining = BEV_TAPER_END_OMSP_CENTS - omspCents;
-      maxRelief = Math.round((BEV_MAX_RELIEF_CENTS * remaining) / span);
-    }
-    return Math.min(rawVrtCents, maxRelief);
+    const cleanOmsp = clampCents(omspCents);
+    if (applyBevRelief === false || cleanOmsp <= 0 || cleanOmsp >= BEV_TAPER_END_OMSP_CENTS) return 0;
+    const res = engine.evaluate({
+      origin: 'ni',
+      fuel: 'bev',
+      currency: 'EUR',
+      omsp: centsToMajorString(cleanOmsp),
+      price: '0',
+      shipping: '0',
+      eurPerGbp: '1.20',
+      co2: '0',
+      nox: '0',
+      isNewVehicle: false,
+      preferentialOrigin: false,
+      noxMissing: false,
+      applyBevRelief: true
+    });
+    const maxRelief = toNum(res.snapshot.outputs.bevMaxReliefAllowed);
+    return Math.min(clampCents(rawVrtCents), maxRelief);
   }
 
   function convertToEurCents(amountCents, currency, eurPerGbpMilli) {
     const cleanCents = clampCents(amountCents);
     if (currency !== 'GBP') return cleanCents;
-    const rateMilli = Math.max(500, Math.min(3000, Math.round(Number(eurPerGbpMilli) || 1200)));
-    return Math.round((cleanCents * rateMilli) / 1000);
-  }
-
-  function calculateForOrigin(params) {
-    const {
-      origin,
-      omspCents,
-      priceEurCents,
-      shippingEurCents,
-      co2Band,
-      co2VrtPayableCents,
-      noxLevyCents,
-      totalVrtCents,
-      isNewVehicle,
-      preferentialOrigin
-    } = params;
-
-    const customsValueEurCents = priceEurCents + shippingEurCents;
-    let customsDutyBps = 0;
-    let customsDutyCents = 0;
-    let vatBaseCents = 0;
-    let importVatBps = 0;
-    let importVatCents = 0;
-
-    if (origin === 'gb') {
-      customsDutyBps = preferentialOrigin ? 0 : CUSTOMS_DUTY_BPS;
-      customsDutyCents = customsDutyBps > 0 ? Math.round((customsValueEurCents * customsDutyBps) / 10000) : 0;
-      vatBaseCents = customsValueEurCents + customsDutyCents;
-      importVatBps = IMPORT_VAT_BPS;
-      importVatCents = Math.round((vatBaseCents * importVatBps) / 10000);
-    } else if (origin === 'ni' || origin === 'eu') {
-      customsDutyBps = 0;
-      customsDutyCents = 0;
-      if (isNewVehicle) {
-        vatBaseCents = priceEurCents;
-        importVatBps = IMPORT_VAT_BPS;
-        importVatCents = Math.round((vatBaseCents * importVatBps) / 10000);
-      }
-    }
-
-    const totalTaxesCents = totalVrtCents + customsDutyCents + importVatCents;
-    const totalLandedCents = customsValueEurCents + totalTaxesCents;
-
-    return {
-      origin,
-      omspCents,
-      priceEurCents,
-      shippingEurCents,
-      customsValueEurCents,
-      customsDutyBps,
-      customsDutyCents,
-      vatBaseCents,
-      importVatBps,
-      importVatCents,
-      co2Band,
-      co2VrtPayableCents,
-      noxLevyCents,
-      totalVrtCents,
-      totalTaxesCents,
-      totalLandedCents
-    };
+    const res = engine.evaluate({
+      origin: 'ni',
+      fuel: 'petrol',
+      currency: 'GBP',
+      omsp: '0',
+      price: centsToMajorString(cleanCents),
+      shipping: '0',
+      eurPerGbp: milliToRateString(eurPerGbpMilli),
+      co2: '0',
+      nox: '0',
+      isNewVehicle: false,
+      preferentialOrigin: false,
+      noxMissing: false,
+      applyBevRelief: false
+    });
+    return toNum(res.snapshot.outputs.priceEurCents);
   }
 
   function calculateImportTaxes(input = {}) {
     const origin = ['gb', 'ni', 'eu'].includes(input.origin) ? input.origin : 'gb';
     const fuel = Object.hasOwn(NOX_CAPS_CENTS, input.fuel) ? input.fuel : 'diesel';
     const currency = input.currency === 'GBP' ? 'GBP' : 'EUR';
-    const eurPerGbpMilli = Math.max(500, Math.min(3000, Math.round(Number(input.eurPerGbpMilli) || 1200)));
-
-    const omspCents = clampCents(input.omspCents);
-    const priceInputCents = clampCents(input.priceInputCents);
-    const shippingEurCents = clampCents(input.shippingEurCents);
-    const priceEurCents = convertToEurCents(priceInputCents, currency, eurPerGbpMilli);
-
-    const co2Value = fuel === 'bev' ? 0 : (Number(input.co2) || 0);
-    const co2Band = findCo2Band(co2Value);
-    const rawCo2VrtCents = omspCents > 0 ? Math.round((omspCents * co2Band.rateBps) / 10000) : 0;
-    const minFloorApplied = omspCents > 0 && rawCo2VrtCents < co2Band.minCents;
-    const co2VrtBeforeReliefCents = omspCents > 0 ? Math.max(rawCo2VrtCents, co2Band.minCents) : 0;
-
-    const applyBevRelief = input.applyBevRelief !== false;
-    const bevReliefCents = fuel === 'bev'
-      ? calculateBevRelief(omspCents, co2VrtBeforeReliefCents, applyBevRelief)
-      : 0;
-    const co2VrtPayableCents = co2VrtBeforeReliefCents - bevReliefCents;
-
-    const noxMissing = Boolean(input.noxMissing);
-    const nox = calculateNoxLevy(fuel, input.nox, noxMissing);
-    const totalVrtCents = co2VrtPayableCents + nox.levyCents;
-
+    const co2Val = fuel === 'bev' ? 0 : Math.max(0, Math.min(1000, Math.round(Number(input.co2) || 0)));
+    const noxMissing = fuel !== 'bev' && Boolean(input.noxMissing);
+    const noxVal = (fuel === 'bev' || noxMissing) ? 0 : Math.max(0, Math.min(2000, Math.round(Number(input.nox) || 0)));
     const isNewVehicle = Boolean(input.isNewVehicle);
     const preferentialOrigin = Boolean(input.preferentialOrigin);
+    const applyBevRelief = input.applyBevRelief !== false;
 
-    const current = calculateForOrigin({
+    const res = engine.evaluate({
       origin,
-      omspCents,
-      priceEurCents,
-      shippingEurCents,
-      co2Band,
-      co2VrtPayableCents,
-      noxLevyCents: nox.levyCents,
-      totalVrtCents,
-      isNewVehicle,
-      preferentialOrigin
-    });
-
-    const gbBaseline = calculateForOrigin({
-      origin: 'gb',
-      omspCents,
-      priceEurCents,
-      shippingEurCents,
-      co2Band,
-      co2VrtPayableCents,
-      noxLevyCents: nox.levyCents,
-      totalVrtCents,
-      isNewVehicle,
-      preferentialOrigin
-    });
-
-    const niBaseline = calculateForOrigin({
-      origin: 'ni',
-      omspCents,
-      priceEurCents,
-      shippingEurCents,
-      co2Band,
-      co2VrtPayableCents,
-      noxLevyCents: nox.levyCents,
-      totalVrtCents,
-      isNewVehicle,
-      preferentialOrigin
-    });
-
-    const deadline = computeRegistrationDeadline(input.arrivalDate);
-
-    return {
-      ...current,
       fuel,
       currency,
-      priceInputCents,
-      eurPerGbpMilli,
-      rawCo2VrtCents,
-      minFloorApplied,
-      co2VrtBeforeReliefCents,
-      bevReliefCents,
-      nox,
+      omsp: centsToMajorString(input.omspCents),
+      price: centsToMajorString(input.priceInputCents),
+      shipping: centsToMajorString(input.shippingEurCents),
+      eurPerGbp: milliToRateString(input.eurPerGbpMilli),
+      co2: String(co2Val),
+      nox: String(noxVal),
       isNewVehicle,
       preferentialOrigin,
-      niSavingsVsGbCents: gbBaseline.totalTaxesCents - niBaseline.totalTaxesCents,
-      gbTotalTaxesCents: gbBaseline.totalTaxesCents,
-      niTotalTaxesCents: niBaseline.totalTaxesCents,
-      deadline
-    };
+      noxMissing,
+      applyBevRelief
+    });
+
+    if (!res.actionsAllowed) {
+      throw new Error(`Calculation failed (${res.errorField}: ${res.reason})`);
+    }
+    const mapped = mapEngineOutput(origin, fuel, currency, input.arrivalDate, res.snapshot.outputs, res.reviewNotice);
+    mapped.isNewVehicle = isNewVehicle;
+    mapped.preferentialOrigin = preferentialOrigin;
+    return mapped;
   }
 
   const api = {
@@ -348,13 +376,16 @@
     BEV_TAPER_END_OMSP_CENTS,
     CUSTOMS_DUTY_BPS,
     IMPORT_VAT_BPS,
+    KIT_ENGINE_VERSION: kit.ENGINE_VERSION,
     parseIsoDateUtc,
     formatUtcIso,
     todayUtcIso,
     isLawReviewOverdue,
     computeRegistrationDeadline,
     clampCents,
+    parseStrictAmountCents,
     parseCurrencyToCents,
+    evaluateImportForm,
     findCo2Band,
     calculateNoxLevy,
     calculateBevRelief,
@@ -362,7 +393,7 @@
     calculateImportTaxes
   };
 
-  if (typeof module !== 'undefined' && module.exports) {
+  if (isCjs) {
     module.exports = api;
   } else {
     root.IE_VRT_CALC = api;

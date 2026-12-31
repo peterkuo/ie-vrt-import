@@ -1,6 +1,6 @@
 # ie-vrt-import 專案知識庫
 
-> 最後壓縮日期：2026-12-27
+> 最後壓縮日期：2027-01-01
 > 本檔為 `ie-vrt-import` 專案專屬知識（壓縮後維持 ≤ 150 行）。完整規則見 `../webapp-kit/docs/KNOWLEDGE.md`。
 
 ## ⚠️ 待裁決衝突／待確認是否過時
@@ -25,10 +25,15 @@
 ## ⭐ 第三層：核心決策與踩坑解法（按重要度排序）
 
 ### 關鍵決策（為何這樣做）
+- 2027-01-01｜A 軌同位取代改以 `calc.js` 輕量相容 Adapter 委派 `calc-kit.js` + `calc-descriptor.js`（BigInt DAG 核心）｜零改動公開呼叫合約與 `verify.mjs` 介面，同時以單倉自包含 16 檔（R236）承接 1,500 組三方對拍零差異、11 筆獨立 Oracle、11 項 R230 探針與 `calc-kit` 嚴格解析；`LAW_META.reviewDue` 維持 `2027-01-01`（不因換代順延覆核日，且 `ruleSets` 鎖定 `[2025-01-01, 2027-01-01)` 阻擋跨年靜默套舊表）。
+- 2027-01-01｜`IE-VRT-IMPORT-P1-001` 防護擴展至全部 6 個數值欄位與到港日｜`app.js` 統一呼叫 `calc.evaluateImportForm(state)`，任一欄位填負數、亂碼或超界即撤回結果與衍生按鈕、`fxRateInput` 異常時自動展開 `#reliefsDetails`，無效值不覆寫 `localStorage`；空白到港日仍保留試算不阻擋。
 - 2026-12-27｜手機即時戰報條採頂端靜態流而非底部 `position: sticky`｜評審團 2.1 第 1 輪要求手機首屏可見即時結果；底部 `sticky` 會在展開 `<details>` 時遮擋 `#fxRateInput` 被 `stability-smoke` 攔截，改置 `#panelInputs` 最頂端既首屏可見又徹底零遮擋（0 `SCROLL_UNDER_DOCK`）。
 - 2026-12-27｜NI/EU 新車 VAT 基數與選項連動禁用｜NI/EU 新車（≤ 6 個月或 ≤ 6,000 km）23% VAT 僅計車價不含運費，明細文案改區分 `Customs Value`（GB）與 `Vehicle + Shipping`（NI/EU），並自動 `disabled` 非 GB 時的 TCA 選項與非 BEV 時的電動車減免選項。
 
 ### 踩坑與解法（防重踩）
+- 2027-01-01｜`descriptor.json` 的 `logic.if` 直接回傳 `$p.*` JSON 字串會導致 R230 嚴格數值比對型別不合｜`bevCapIfPositive` 的 `$p.bevMaxReliefCents`（字串 `"500000"`）與 `math.mulDivRound`（BigInt）混用時須改 `{ "int": "500000" }` 統一回傳 BigInt。
+- 2027-01-01｜`noxMissing === true` 時舊版將 `nox.tier1/2/3` 歸零並將 `uncappedCents` 設為封頂值｜三方對拍立即抓出該輔助欄位差異，補齊 `noxTier1/2/3` 與 `noxTieredUncapped` 之 `logic.if($n.noxMissingActive, ...)` 後達 1,500/1,500 完全零差異。
+- 2027-01-01｜`css-print-hidden-guard`（R202）與 `.fx-row .field-error` 折行｜`[hidden] { display: none !important; }` 須置於全域且於 `@media print` 保留，不可僅限 `@media screen`；`.fx-row` 須加 `flex-wrap: wrap` 並設 `.field-error { flex: 1 0 100%; }` 避免擠壓標籤。
 - 2026-12-27｜`--top-gap` 手機雙重相加警告｜`style.css` 須於 `@media (max-width: 600px)` 將 `--top-gap` 收斂至 `10px`，方能同時通過 `verify.mjs` 安全區正則與 `stability-lint --strict` 的 `css-top-gap-double-safe-area` 檢查。
 - 2026-12-27｜事件委派按鈕與 `verify.mjs` 孤兒控件檢查｜分段按鈕若有 `id="originGb"` 等屬性，須在 `app.js` 的對應表顯式引用，否則 `verify.mjs` 會報孤兒控件錯誤。
 
