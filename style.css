@@ -887,3 +887,6 @@ dialog footer p { margin: 0; }
   .result-hero, .table-scroll { break-inside: avoid; }
   .disclaimer { margin-top: 10px; font-size: 0.78rem; color: #444; }
 }
+
+.share-result-bar { display: flex; flex-wrap: wrap; gap: .5rem; margin-top: .75rem; }
+.share-result-bar button { min-height: 44px; padding: .45rem .9rem; }
